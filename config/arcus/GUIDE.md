@@ -10,15 +10,17 @@ How to install a machine from this repository, what to do right after, how to br
    ```sh
    curl -LO https://github.com/grunclepug/arcus/releases/latest/download/arcus-install
    curl -LO https://github.com/grunclepug/arcus/releases/latest/download/arcus
-   chmod +x arcus-install arcus && ./arcus-install
+   chmod +x arcus-install arcus
+   ./arcus-install detect
+   ./arcus-install
    ```
    To try a build that isn't released, copy both files from `bin/` (after `make build`) onto a second stick, mount it (`mkdir -p /mnt/usb && mount /dev/sdX1 /mnt/usb`) and run `/mnt/usb/arcus-install`.
 4. **Answer the screens.** For this repository:
    - Dotfiles: `https://github.com/grunclepug/dot`, clone to `~/builds/dot` (arcus config stays `config/arcus`).
    - Profile: `laptop` or `pc`, `work-laptop` for the work laptop, or `t3box` for the headless box (its own section below); add a theme (`h2o`, `aurora` or `nebula`), `dwm` for an X11 fallback session, and anything else the profile leaves out. `machine` is always on.
-   - 32-bit packages: yes (steam needs them).
+   - Enable 32-bit packages for Steam. Leave them off on the t3box.
    - Swap: zram, unless the machine should hibernate. With dotfiles, zram needs the machine module, which the installer writes, so nothing else to pick.
-5. **Review**, then `r` to run; type the disk name to confirm. `s` only saves the plan (`/root/plan.toml`); `arcus-install run /root/plan.toml` runs it later.
+5. **Review**, then press `r` to run and type the disk name to confirm. Press `s` to save the plan in `/root/plan.toml`. From the download directory, `./arcus-install check /root/plan.toml` checks it and `./arcus-install run /root/plan.toml` runs it.
 6. When it says `Installed.`: `poweroff`, remove the sticks, boot.
 
 If the install stops, its log is in `/tmp/arcus-install.log` on the ISO; after a finished install it is in `/var/log/arcus-install.log`.
@@ -39,7 +41,7 @@ If the install stops, its log is in `/tmp/arcus-install.log` on the ISO; after a
    printf 'Include ~/builds/fleet/ssh_config\n' > ~/.ssh/config
    ```
 5. **Syncthing**, set up by hand: open `http://127.0.0.1:8384`, add the other devices, and share `~/Sync` (PC, laptop, phone, t3box) and `~/code` (PC, laptop, t3box). Leave *auto accept* off for every device, so a folder another device offers can't land in a stray directory. On the t3box and the PC, give both folders *trash can* versioning, kept 30 days: Syncthing keeps a copy only of what *another* device changed, so the PC (catching up when it wakes) keeps what the t3box's agents delete, and the t3box, always on, keeps what you delete.
-6. **AUR packages:** approvals come with dot (`aurlock/home/.config/aurlock/approved`), so `arcus apply` installs every approved AUR package without asking; aurlock prompts only for packages nobody has approved yet.
+6. **Run `arcus apply` on first boot.** The installer reaches the AUR step before it links dot's approvals into the new home directory. This second apply installs the packages whose current AUR revisions match dot's approvals. Review any new or changed revisions at aurlock's prompt.
 7. **Shared drive** (share module): save the TrueNAS login root-only, then `/mnt/share` mounts when opened:
    ```sh
    sudo install -d -m 700 /etc/samba/credentials
@@ -55,19 +57,19 @@ If the install stops, its log is in `/tmp/arcus-install.log` on the ISO; after a
 
 The always-on headless machine: agents run there through T3 Code, in a stream session with no monitor where they can run and screenshot the GUIs they build, and it keeps Syncthing's versions, so the PC can sleep. Nobody logs in at it, so it has no keyring; the T3 server and the CLIs keep their secrets in files.
 
-1. **Install** with profile `t3box` and a theme (VNC and screenshots show it); no dwm, no 32-bit packages. Disk encryption asks for its passphrase at boot, so an unattended reboot stops there.
-2. **SSH:** `ssh-copy-id <host>` from the PC and the laptop; everything after this works over SSH.
-3. **The usual steps:** 3 to 9 and 11 of "Right after the install". Syncthing's GUI is on the box's loopback: `ssh -L 8385:localhost:8384 <host>`, then `http://localhost:8385`. The installer skips AUR packages nobody has approved yet, so run `arcus apply` once and review `wlrctl` at aurlock's prompt. `gh auth login` and the agents' sign-ins (`claude auth login`, `codex login --device-auth`) give a URL and a code for another device.
-4. **Linger**, so the session and T3 run with nobody logged in: `sudo loginctl enable-linger "$USER"`, then `systemctl --user status stream-headless wayvnc`.
-5. **T3 Code:** `t3 up --connect` installs the server as a user service and signs it in to T3 Connect with a URL and a code; turn on approval for new devices, then approve each one with `t3 auth connect-device approve <code>`. Then `t3 browser setup` and `t3 service protect` (they ask for sudo where they need it). So agents find the session, add these lines to `~/.t3/service.env` and `t3 service restart`:
-   ```sh
-   WAYLAND_DISPLAY=wayland-stream
-   XDG_SESSION_TYPE=wayland
-   ```
-6. **Watch or take over the session** from another machine: `ssh -L 5900:localhost:5900 <host>`, then a VNC client on `localhost:5900`.
-7. **Check after a reboot**, without logging in: `t3 status`, the units from step 4, and `grim /tmp/shot.png` from an agent's shell.
+With a test card fitted, keep integrated graphics enabled in UEFI. Boot the ISO in UEFI mode, download the installer and run `./arcus-install detect`. With Intel graphics and an NVIDIA card, the GPU list should include both `0x8086` and `0x10de`. Identify the target NVMe by model and size with `lsblk -d -o NAME,MODEL,SIZE,TRAN`.
 
-T3's version is t3code-bin's, from aurlock: `update` moves the service to a new one (it asks, since that stops running agent turns). Never `t3 update`, which installs a release aurlock hasn't seen. For a test GPU, `arcus machine` and `arcus apply` with the card in, and again once it's out.
+1. **Select profile `t3box` and a theme**, the `linux` kernel and zram. Leave dwm and 32-bit packages off. Disk encryption requires someone to unlock the box after a reboot. At the review screen, `s` saves the plan so you can check it with `./arcus-install check /root/plan.toml` before installing.
+2. **SSH:** `ssh-copy-id <host>` from the PC and the laptop; everything after this works over SSH.
+3. **Run `arcus apply` over SSH** to install the approved T3 Code, browser and input packages. Check `t3 --version` before setting up its service. Follow steps 3 to 5 and 7 to 9 of "Right after the install". For Syncthing's GUI, run `ssh -L 8385:localhost:8384 <host>` and open `http://localhost:8385`. `gh auth login` and the agents' sign-ins (`claude auth login`, `codex login --device-auth`) give a URL and a code for another device.
+4. **Linger**, so the session and T3 run with nobody logged in: `sudo loginctl enable-linger "$USER"`, then `systemctl --user status stream-headless wayvnc`.
+5. **Run `t3 up --connect`** to install the T3 user service and sign in with a URL and a code. The `stream-headless` module points the service at `wayland-stream`, so its shells can open windows and take screenshots. Turn on approval for new devices, then approve each one with `t3 auth connect-device approve <code>`. Run `t3 browser setup` and `t3 service protect` (they ask for sudo where needed).
+6. **Watch or take over the session** from another machine: `ssh -L 5900:localhost:5900 <host>`, then a VNC client on `localhost:5900`.
+7. **Check after a reboot** from a T3 shell before the first SSH login. Run `t3 status`, `systemctl --user is-active stream-headless wayvnc syncthing` and `grim /tmp/shot.png`. Finish with `arcus doctor` and `arcus plan`.
+
+T3's version comes from t3code-bin through aurlock. `update` asks before moving the service to a new version because this stops running turns. Avoid `t3 update`, which installs a release aurlock hasn't seen.
+
+The installer puts the Intel and NVIDIA drivers in the local `machine` module according to the GPUs it detects. After adding or removing a test card, boot the box, run `arcus machine`, review `arcus plan`, then run `arcus apply` to reconcile the drivers.
 
 ## Bring an existing Arch install under arcus
 
