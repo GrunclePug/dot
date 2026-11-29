@@ -65,7 +65,7 @@ With a test card fitted, keep integrated graphics enabled in UEFI. Boot the ISO 
 4. **Linger**, so the session and T3 run with nobody logged in: `sudo loginctl enable-linger "$USER"`, then `systemctl --user status stream-headless wayvnc`.
 5. **Run `t3 up --connect`** to install the T3 user service and sign in with a URL and a code. The `stream-headless` module orders the service after `stream-headless.service` and points it at `wayland-stream`, so its shells can open windows and take screenshots. Turn on approval for new devices, then approve each one with `t3 auth connect-device approve <code>`. Run `t3 browser setup` and `t3 service protect` (they ask for sudo where needed).
 6. **Watch or take over the session** from another machine: `ssh -L 5900:localhost:5900 <host>`, then a VNC client on `localhost:5900`.
-7. **Check after a reboot** from a T3 shell before the first SSH login. Run `t3 status`, `systemctl --user is-active stream-headless wayvnc syncthing` and `grim /tmp/shot.png`. Finish with `arcus doctor` and `arcus plan` (`arcus doctor` will still note `t3code.service` as unlisted because T3 manages that unit itself, plus Arch's default preset units until `base` lists them after existing machines move to arcus 0.14).
+7. **Check after a reboot** from a T3 shell before the first SSH login. Run `t3 status`, `systemctl --user is-active stream-headless wayvnc syncthing` and `grim /tmp/shot.png`. Finish with `arcus doctor` and `arcus plan` (`arcus doctor` will still note `t3code.service` as unlisted because T3 manages that unit itself).
 
 T3's version comes from t3code-bin through aurlock. `update` asks before moving the service to a new version because this stops running turns. Avoid `t3 update`, which installs a release aurlock hasn't seen.
 

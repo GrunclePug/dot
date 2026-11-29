@@ -16,5 +16,13 @@ pacman = [
 ]
 
 [units]
-system = ["NetworkManager.service", "paccache.timer", "sshd.service", "systemd-timesyncd.service"]
+system = [
+  "NetworkManager.service",
+  "getty@tty1.service",
+  "paccache.timer",
+  "remote-fs.target",
+  "sshd.service",
+  "systemd-timesyncd.service",
+  "systemd-userdbd.socket",
+]
 now    = true
