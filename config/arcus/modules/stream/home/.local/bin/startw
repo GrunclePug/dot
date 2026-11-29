@@ -1,6 +1,16 @@
 #!/bin/sh
-# Start the stream session from a TTY. river runs ~/.config/river/init,
-# which starts swm and everything else.
+# Start the stream session from a TTY or stream-headless.service. river runs
+# ~/.config/river/init, which starts swm and everything else.
+# Systemd user services don't read .bashrc; keep user scripts (wrun, wlock,
+# browser, ...) on PATH for swm and the session.
+for d in "$HOME/.cargo/bin" "$HOME/.local/bin"; do
+	case ":$PATH:" in
+	*":$d:"*) ;;
+	*) PATH="$d${PATH:+:$PATH}" ;;
+	esac
+done
+unset d
+export PATH
 export XDG_CURRENT_DESKTOP=river XDG_SESSION_TYPE=wayland
 # Qt apps take their colours from the GTK theme (gtk.css, so the active theme).
 export QT_QPA_PLATFORM="wayland;xcb" QT_QPA_PLATFORMTHEME=gtk3 SDL_VIDEODRIVER="wayland,x11" ELECTRON_OZONE_PLATFORM_HINT=auto
