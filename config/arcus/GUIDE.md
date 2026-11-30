@@ -137,7 +137,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 | `~/.local/share/arcus/modules` | This machine's own modules, such as `trial` for packages being tried out (not in dot) |
 | `~/.config/kanshi/config` | This machine's monitor profiles, written by `wmon` (not in dot) |
 | `~/.config/theme` | The active theme's shared colours (`colors.sh`, `colors.css`, `Xresources`); each app's own sit next to its config, such as `~/.config/foot/theme.ini` |
-| `~/Pictures/wallpaper.png` | The active theme's wallpaper, if it has one (the file it replaced is kept as `wallpaper.png.orig`) |
+| `~/Pictures/wallpaper.png` | The active theme's wallpaper, if it has one (the file it replaced is kept in `~/Pictures/.arcus/wallpaper.png/orig`) |
 | `~/.local/state/arcus`, `/var/lib/arcus` | What arcus has done (state, ledgers) |
 | `~/.local/state/arcus/history` | The state history, a git repository only you can read (not in dot; `rm -rf` it to drop the history) |
 | `~/.cache/arcus` | Own builds: their packages and sources |

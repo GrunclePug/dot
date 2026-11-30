@@ -3,7 +3,7 @@
 # (~/.config/foot/theme.ini, mako/theme, tmux/theme.conf, stream/theme; dunst
 # takes a drop-in). The colours several apps share stay in ~/.config/theme/
 # (colors.sh, colors.css, Xresources). Pictures/wallpaper.png (not in git)
-# is the theme's wallpaper; arcus keeps the one it replaces as .orig.
+# is the theme's wallpaper; arcus keeps the one it replaces in .arcus/wallpaper.png/orig.
 description = "nebula: magenta on graphite grey, the classic dwm look"
 category    = "theme"
 conflicts   = ["aurora", "h2o"]
