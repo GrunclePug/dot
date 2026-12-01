@@ -4,10 +4,13 @@
 # system/: browser's Zen and Helium policies with LastPass in place of
 # Bitwarden (a browser reads one policy file, so these replace browser's).
 # Change them together with browser's.
-description = "Work tools: LibreOffice, Wireshark, WinBox, sshfs; LastPass in the browsers"
+description = "Work tools: LibreOffice, Wireshark, WinBox, WiFiman, sshfs; LastPass in the browsers"
 category    = "apps"
 groups      = ["wireshark"]   # captures without root
 
 [packages]
 pacman = ["libreoffice-fresh", "wireshark-qt", "sshfs"]
-aur    = ["winbox"]   # MikroTik RouterOS configurator
+aur    = [
+  "winbox",            # MikroTik RouterOS configurator
+  "wifiman-desktop",   # Ubiquiti WiFiman: Wi-Fi analysis, speed tests
+]
