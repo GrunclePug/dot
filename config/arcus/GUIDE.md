@@ -23,7 +23,7 @@ How to install a machine from this repository, what to do right after, how to br
 5. **Review**, then press `r` to run and type the disk name to confirm. Press `s` to save the plan in `/root/plan.toml`. From the download directory, `./arcus-install check /root/plan.toml` checks it and `./arcus-install run /root/plan.toml` runs it.
 6. When it says `Installed.`: `poweroff`, remove the sticks, boot.
 
-If the install stops, its log is in `/tmp/arcus-install.log` on the ISO; after a finished install it is in `/var/log/arcus-install.log`.
+If the install stops, its log is in `/root/arcus-install-*.log` on the ISO (the exact path is printed with the error); after a finished install it is in `/var/log/arcus-install.log`.
 
 ## Right after the install
 
