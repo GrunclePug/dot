@@ -1,0 +1,6 @@
+# aurlock configuration (key = value; unknown keys warn and are ignored).
+# Ordered AI review commands for interactive [a]i and `aurlock advise`.
+# AURLOCK_AI in the environment overrides these entries.
+ai_cmd = claude -p --tools "" --safe-mode --strict-mcp-config --no-session-persistence --model opus
+# Example fallback (uncomment if desired):
+# ai_cmd = claude -p --tools "" --safe-mode --strict-mcp-config --no-session-persistence --model sonnet
