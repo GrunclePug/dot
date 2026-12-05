@@ -1,0 +1,12 @@
+// Allow an active local wheel user to launch qBittorrent inside the
+// mullvad network namespace without a password prompt. The helper drops
+// privileges back to PKEXEC_UID before executing /usr/bin/qbittorrent.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/local/libexec/qbittorrent-mullvad" &&
+        action.lookup("user") == "root" &&
+        subject.active == true && subject.local == true &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

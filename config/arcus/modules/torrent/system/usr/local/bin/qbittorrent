@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Always launch qBittorrent inside the `mullvad` WireGuard network namespace.
+# Refuses to start if the VPN namespace is down rather than falling back to
+# the host network.
+set -euo pipefail
+
+if [[ ! -e /run/netns/mullvad ]]; then
+	msg="Mullvad VPN namespace is not active. Place your WireGuard config at /etc/wireguard/mullvad.conf and start mullvad-netns.service."
+	printf 'qbittorrent: %s\n' "$msg" >&2
+	if command -v notify-send >/dev/null 2>&1; then
+		notify-send -u critical "qBittorrent blocked (VPN off)" "$msg" || true
+	fi
+	exit 1
+fi
+
+exec /usr/bin/pkexec /usr/local/libexec/qbittorrent-mullvad "$@"

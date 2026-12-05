@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Launch qBittorrent inside the `mullvad` network namespace as the invoking user.
+# Invoked as root via pkexec (authorized by 50-mullvad-qbittorrent.rules); drops
+# privileges back to PKEXEC_UID/SUDO_UID before executing /usr/bin/qbittorrent.
+set -euo pipefail
+
+NS="mullvad"
+IFACE="wg-mullvad"
+
+die() {
+	echo "qbittorrent-mullvad: $*" >&2
+	exit 1
+}
+
+(( EUID == 0 )) || die "must be run as root via pkexec"
+
+uid="${PKEXEC_UID:-${SUDO_UID:-}}"
+[[ "$uid" =~ ^[0-9]+$ ]] && (( uid > 0 )) || die "refusing to run without a non-root caller UID"
+
+pw_entry=$(getent passwd "$uid") || die "unknown UID $uid"
+IFS=: read -r user _ _ gid _ home _ <<<"$pw_entry"
+[[ -n "$user" && -n "$gid" && -n "$home" && -d "$home" ]] || die "invalid passwd entry for UID $uid"
+
+[[ -e "/run/netns/$NS" ]] || die "network namespace '$NS' is not active"
+
+link_info=$(/usr/bin/ip -n "$NS" -o link show dev "$IFACE" 2>/dev/null) || die "interface '$IFACE' is missing in namespace '$NS'"
+[[ "$link_info" == *"<"*"UP"*">"* ]] || die "interface '$IFACE' is down in namespace '$NS'"
+[[ -r "/etc/netns/$NS/resolv.conf" ]] || die "/etc/netns/$NS/resolv.conf is missing"
+
+runtime_dir="/run/user/$uid"
+env_args=(
+	"HOME=$home"
+	"USER=$user"
+	"LOGNAME=$user"
+	"PATH=$home/.local/bin:/usr/local/bin:/usr/bin"
+	"XDG_CONFIG_HOME=$home/.config"
+	"XDG_DATA_HOME=$home/.local/share"
+	"XDG_CACHE_HOME=$home/.cache"
+	"XDG_STATE_HOME=$home/.local/state"
+	"QT_QPA_PLATFORM=wayland;xcb"
+	"QT_QPA_PLATFORMTHEME=gtk3"
+)
+
+if [[ -r /etc/locale.conf ]]; then
+	while IFS='=' read -r k v; do
+		case "$k" in
+		LANG|LC_*)
+			v="${v%\"}"
+			v="${v#\"}"
+			[[ -n "$v" ]] && env_args+=("$k=$v")
+			;;
+		esac
+	done < /etc/locale.conf
+fi
+
+if [[ -d "$runtime_dir" ]]; then
+	env_args+=("XDG_RUNTIME_DIR=$runtime_dir")
+	if [[ -S "$runtime_dir/bus" ]]; then
+		env_args+=("DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime_dir/bus")
+	fi
+
+	wayland_sock=""
+	for s in "$runtime_dir"/wayland-*; do
+		[[ -S "$s" ]] || continue
+		wayland_sock="${s##*/}"
+		break
+	done
+
+	if [[ -n "$wayland_sock" ]]; then
+		env_args+=(
+			"WAYLAND_DISPLAY=$wayland_sock"
+			"XDG_SESSION_TYPE=wayland"
+			"XDG_CURRENT_DESKTOP=river"
+		)
+	elif [[ -S /tmp/.X11-unix/X0 ]]; then
+		env_args+=(
+			"DISPLAY=:0"
+			"XDG_SESSION_TYPE=x11"
+		)
+		[[ -r "$home/.Xauthority" ]] && env_args+=("XAUTHORITY=$home/.Xauthority")
+	fi
+fi
+
+exec /usr/bin/ip netns exec "$NS" \
+	/usr/bin/setpriv --reuid="$uid" --regid="$gid" --init-groups --no-new-privs -- \
+	/usr/bin/env -i "${env_args[@]}" \
+	/usr/bin/qbittorrent "$@"

@@ -1,7 +1,15 @@
-# In no profile: turn it on for the odd ISO (arcus on torrent), then off again.
-# Media goes through the VPN-protected qBittorrent on andromeda instead.
-description = "qBittorrent"
+# In no profile: turn on where you want local torrenting (arcus on torrent).
+# qBittorrent runs inside the `mullvad` network namespace (WireGuard + Mullvad
+# DNS) so only torrent traffic uses the VPN while the rest of the host stays on
+# the LAN and Pi-hole. The WireGuard config is machine-local and root-only in
+# /etc/wireguard/mullvad.conf (never in dot; see GUIDE.md).
+description = "qBittorrent isolated in a Mullvad WireGuard network namespace"
 category    = "apps"
+requires    = ["net"]
 
 [packages]
 pacman = ["qbittorrent"]
+
+[units]
+system = ["mullvad-netns.service"]
+now    = true

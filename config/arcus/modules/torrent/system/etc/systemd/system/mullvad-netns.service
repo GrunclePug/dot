@@ -1,0 +1,14 @@
+[Unit]
+Description=Mullvad WireGuard network namespace for qBittorrent
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/wireguard/mullvad.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/mullvad-netns up
+ExecStop=/usr/local/libexec/mullvad-netns down
+
+[Install]
+WantedBy=multi-user.target

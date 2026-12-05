@@ -183,6 +183,7 @@ rm -rf "$TMP"
 | `~/.config/aurlock/approved` (links to `modules/aurlock/home/.config/aurlock/approved`) | AUR approvals, tracked in dot |
 | `/etc/arcus/modules/machine` | The machine module (root-owned, not in dot) |
 | `/etc/samba/credentials/andromeda` | The shared drive's login (root-only, not in dot) |
+| `/etc/wireguard/mullvad.conf` | Mullvad WireGuard config for the `torrent` module's `mullvad-netns.service` (root-only, `chmod 600`, not in dot) |
 | `~/.local/share/arcus/modules` | This machine's own modules, such as `trial` for packages being tried out (not in dot) |
 | `~/.config/kanshi/config` | This machine's monitor profiles, written by `wmon` (not in dot) |
 | `~/.config/theme` | The active theme's shared colours (`colors.sh`, `colors.css`, `Xresources`); each app's own sit next to its config, such as `~/.config/foot/theme.ini` |
