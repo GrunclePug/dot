@@ -13,4 +13,9 @@ if [[ ! -e /run/netns/mullvad ]]; then
 	exit 1
 fi
 
-exec /usr/bin/pkexec /usr/local/libexec/qbittorrent-mullvad "$@"
+# Do not `exec` pkexec: launchers like wmenu-run fork and exit immediately,
+# reparenting the command to PID 1, which makes pkexec abort with
+# "Refusing to render service to dead parents." Keeping this wrapper alive as
+# pkexec's parent (explicit `exit $?` prevents bash's tail-call exec) fixes it.
+/usr/bin/pkexec --disable-internal-agent /usr/local/libexec/qbittorrent-mullvad "$@"
+exit $?
