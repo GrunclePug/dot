@@ -19,4 +19,5 @@ modules = [
   "share",     # the shared drive on andromeda
   "node-exporter",
   "aurlock",
+  "tend",
 ]

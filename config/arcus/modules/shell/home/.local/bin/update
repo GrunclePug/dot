@@ -1,6 +1,9 @@
 #!/bin/sh
-if [ ! -x /usr/local/bin/tend ]; then
-	printf 'tend is not installed at /usr/local/bin/tend (see dot/config/arcus/GUIDE.md)\n' >&2
-	exit 1
+if [ -x /usr/bin/tend ]; then
+	exec /usr/bin/tend "$@"
 fi
-exec /usr/local/bin/tend "$@"
+if [ -x /usr/local/bin/tend ]; then
+	exec /usr/local/bin/tend "$@"
+fi
+printf 'tend is not installed at /usr/bin/tend or /usr/local/bin/tend (see dot/config/arcus/GUIDE.md)\n' >&2
+exit 1

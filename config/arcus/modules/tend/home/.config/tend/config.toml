@@ -1,0 +1,26 @@
+# Personal system update workflow for tend (https://github.com/GrunclePug/tend).
+dotfiles = "~/builds/dot"
+arcus = true
+aur = "aurlock"
+
+[[step]]
+name = "rustup"
+run = ["rustup", "update", "stable"]
+
+[[step]]
+name = "claude"
+run = ["~/.local/bin/claude", "update"]
+
+[[step]]
+name = "codex"
+run = ["~/.local/bin/codex", "update"]
+
+[[step]]
+name = "agy"
+run = ["~/.local/bin/agy", "update"]
+
+[[service]]
+name = "t3code"
+unit = "t3code.service"
+check = ["~/.local/bin/t3-service-stale"]
+restart = ["~/.local/bin/t3", "service", "install"]

@@ -18,6 +18,7 @@ modules = [
   "creative",
   "syncthing",  # paired only with the work t3box
   "aurlock",
+  "tend",
   "battery",
   "work",
 ]

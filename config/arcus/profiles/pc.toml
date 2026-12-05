@@ -20,6 +20,7 @@ modules = [
   "syncthing",
   "share",     # the shared drive on andromeda
   "aurlock",
+  "tend",
   "arduino",
   "gaming",
   "cad",

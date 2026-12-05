@@ -1,0 +1,7 @@
+# tend: configurable multi-distro system updater, installed as an own build
+# at /usr/bin/tend with this repo's personal workflow in config.toml.
+description = "tend system updater own-build and personal workflow config"
+category    = "system"
+
+[packages]
+local = ["tend"]  # pkg/: installed to /usr/bin/tend

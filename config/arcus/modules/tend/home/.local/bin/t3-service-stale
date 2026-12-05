@@ -1,0 +1,41 @@
+#!/bin/sh
+# Exit 0 if t3code.service is absent or matches the installed t3 CLI version.
+# Exit 1 and print "<have> -> <want>" if t3code.service needs a restart/reinstall.
+set -eu
+
+T3_BIN=$(command -v t3 2>/dev/null || true)
+if [ -z "$T3_BIN" ] && [ -n "${HOME:-}" ] && [ -x "$HOME/.local/bin/t3" ]; then
+	T3_BIN="$HOME/.local/bin/t3"
+fi
+[ -n "$T3_BIN" ] || exit 0
+
+if [ -n "${XDG_CONFIG_HOME:-}" ]; then
+	UNIT="$XDG_CONFIG_HOME/systemd/user/t3code.service"
+elif [ -n "${HOME:-}" ]; then
+	UNIT="$HOME/.config/systemd/user/t3code.service"
+else
+	exit 0
+fi
+[ -f "$UNIT" ] || exit 0
+
+HAVE=$(sed -n 's|^[[:space:]]*ExecStart=.*/versions/\([^/[:space:]]*\)/.*|\1|p' "$UNIT" | head -n 1)
+RAW=$("$T3_BIN" --version 2>/dev/null || true)
+RAW=$(printf '%s' "$RAW" | tr -d '\r\n')
+[ -n "$RAW" ] || exit 0
+
+WANT=$(printf '%s\n' "$RAW" | sed -n 's/.*[[:space:]]v\([0-9][^[:space:]]*\).*/\1/p; s/^v\([0-9][^[:space:]]*\).*/\1/p' | head -n 1)
+if [ -z "$WANT" ]; then
+	WANT=$(printf '%s' "$RAW" | awk '{print $NF}')
+fi
+[ -n "$WANT" ] || exit 0
+
+if [ "$HAVE" = "$WANT" ]; then
+	exit 0
+fi
+
+if [ -n "$HAVE" ]; then
+	printf '%s -> %s\n' "$HAVE" "$WANT"
+else
+	printf 'service unit version mismatch (want %s)\n' "$WANT"
+fi
+exit 1

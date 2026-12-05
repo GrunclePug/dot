@@ -1,0 +1,36 @@
+# tend: configurable multi-distro system update workflow manager.
+# Pinned to a commit on GitHub. To update: move _commit and pkgver together
+# (pkgver is VERSION from config.mk at that commit).
+pkgname=tend
+pkgver=0.2.0
+_commit=b331cc5e82c781e3346f527249f841fdb441f80d
+pkgrel=1
+pkgdesc="Configurable multi-distro system update workflow manager"
+arch=(x86_64)
+url="https://github.com/GrunclePug/tend"
+license=(MIT)
+depends=(git pacman sudo)
+makedepends=(git go)
+source=("$pkgname::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+# Go's module cache stays in the build directory, not in ~/go: builds run
+# in a clean environment (the installer, arcus apply), not your shell.
+prepare() {
+  cd $pkgname
+  GOPATH="$srcdir/go" GOFLAGS=-modcacherw go mod download
+}
+
+# tend is pure Go: its Makefile builds a static binary with cgo off, so
+# makepkg's C flags don't apply.
+build() {
+  cd $pkgname
+  export GOPATH="$srcdir/go"
+  make GOFLAGS="-trimpath -mod=readonly -modcacherw"
+}
+
+package() {
+  cd $pkgname
+  make PREFIX=/usr DESTDIR="$pkgdir" install
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

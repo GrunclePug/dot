@@ -67,7 +67,7 @@ With a test card fitted, keep integrated graphics enabled in UEFI. Boot the ISO 
 6. **Watch or take over the session** from another machine: `ssh -L 5900:localhost:5900 <host>`, then a VNC client on `localhost:5900`.
 7. **Check after a reboot** from a T3 shell before the first SSH login. Run `t3 status`, `systemctl --user is-active stream-headless wayvnc syncthing` and `grim /tmp/shot.png`. Finish with `arcus doctor` and `arcus plan` (`arcus doctor` will still note `t3code.service` as unlisted because T3 manages that unit itself).
 
-T3's version comes from t3code-bin through aurlock. `tend` (invoked via `update`) asks before moving the service to a new version because this stops running turns (and refuses inside `t3code.service`, pointing you to `tend restart-t3`). Avoid `t3 update`, which installs a release aurlock hasn't seen.
+T3's version comes from t3code-bin through aurlock. `tend` (invoked via `update`) asks before moving the service to a new version because this stops running turns (and refuses inside `t3code.service`, pointing you to `tend restart t3code`). Avoid `t3 update`, which installs a release aurlock hasn't seen.
 
 The installer puts the Intel and NVIDIA drivers in the local `machine` module according to the GPUs it detects, and writes `/etc/mkinitcpio.conf.d/10-arcus.conf` without the `kms` hook when an NVIDIA card is present. After removing a temporary card from an unencrypted box, boot on Intel graphics, run `arcus machine`, review `arcus plan`, run `arcus apply`, then remove `/etc/mkinitcpio.conf.d/10-arcus.conf` and run `sudo mkinitcpio -P` to restore stock initramfs hooks.
 
@@ -112,9 +112,9 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 
 ### tend (system updates)
 
-`tend` is a static Go binary installed root-owned at `/usr/local/bin/tend` across Arch Linux, Debian 13, Ubuntu 24.04, and Ubuntu 26.04. `~/.local/bin/update` (from the `shell` module) is a thin wrapper calling `/usr/local/bin/tend "$@"`.
+`tend` is a configurable multi-distro system updater (`~/.config/tend/config.toml`). On Arch hosts it is installed as an `arcus` own build at `/usr/bin/tend` via the `tend` module (along with `~/.config/tend/config.toml` and `~/.local/bin/t3-service-stale`). On Debian/Ubuntu hosts install the standalone release binary at `/usr/local/bin/tend`. `~/.local/bin/update` (from the `shell` module) dispatches to `/usr/bin/tend` if present, else `/usr/local/bin/tend`.
 
-**Install `/usr/local/bin/tend`** (do this on each host *before* pulling the `update` wrapper; on Arch hosts also run one interactive `arcus apply` after upgrading `dot` to rebuild `aurlock` with JSON/helper support):
+**Install standalone `/usr/local/bin/tend` on Debian / Ubuntu:**
 
 ```sh
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
@@ -129,29 +129,35 @@ rm -rf "$TMP"
 
 | Command | Does |
 |---------|------|
-| `tend` (or `update`) | Interactive full update: `dot-pull` -> `packages` (`pacman`/`apt`) -> `rustup` -> `tools` -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> `t3-prompt` |
-| `tend --skip packages` | Run non-package stages (blocks `aurlock` on Arch if `pacman -Qu` has pending repo updates) |
-| `tend check --json` | Read-only status check (`packages`, `aurlock outdated`, config drift, `checkrebuild`, reboot & T3 drift) |
-| `tend restart-t3` | Run `t3 service install` (refuses when invoked inside `t3code.service`) |
-| `tend update` | Checksum-verified self-update of `/usr/local/bin/tend` (interactive manual `sudo` only; never in `NOPASSWD`) |
+| `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts |
+| `tend --skip packages` | Run non-package stages (blocks AUR on Arch if `pacman -Qu` has pending repo updates) |
+| `tend check --json` | Read-only status check (`packages`, `aurlock outdated`, config drift, `checkrebuild`, reboot & configured service drift) |
+| `tend restart <service>` | Run the configured restart command for a watched `[[service]]` (e.g. `tend restart t3code`; refuses when invoked inside its unit's cgroup) |
+| `tend update` | Checksum-verified self-update of standalone `/usr/local/bin/tend` (refuses for package-managed `/usr/bin/tend`; interactive manual `sudo` only; never in `NOPASSWD`) |
 
-**Opt-in `sudoers` for Backplane unattended updates (per-host only; never deployed automatically via `dot`):** write `/etc/sudoers.d/tend` (`chmod 0440`) and validate with `sudo visudo -cf /etc/sudoers.d/tend`:
+**Opt-in `sudoers` for Backplane unattended updates (per-host only; never deployed automatically via `dot`):** write `/etc/sudoers.d/tend` (`chmod 0440`) using the path installed on that host (`/usr/bin/tend` on Arch own-build, `/usr/local/bin/tend` on Debian/Ubuntu) and validate with `sudo visudo -cf /etc/sudoers.d/tend`:
 
 ```sudoers
-# Arch Linux — official repo upgrades only:
-<user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op probe
-<user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op pacman-upgrade
+# Arch Linux (/usr/bin/tend own-build) — official repo upgrades only:
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op probe
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-upgrade
 
 # Arch Linux — optional remote AUR installs (root-equivalent for <user>,
 # same trust tier as arcus exec-system; enable ONLY on opted-in hosts):
-<user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op pacman-deps -- *
-<user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op pacman-install-aur -- *
-<user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op pacman-remove -- *
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-deps -- *
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-install-aur -- *
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-remove -- *
 
-# Debian 13 / Ubuntu 24.04 / Ubuntu 26.04:
+# Debian 13 / Ubuntu 24.04 / Ubuntu 26.04 (/usr/local/bin/tend standalone):
 <user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op probe
 <user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op apt-upgrade
 ```
+
+**Migrating an existing Arch host from standalone `/usr/local/bin/tend` to the `/usr/bin/tend` own build:**
+1. Pull `dot` and run `arcus apply` (builds and installs `/usr/bin/tend`, `aurlock >= 0.6.1`, and `~/.config/tend/config.toml`).
+2. Update `/etc/sudoers.d/tend` from `/usr/local/bin/tend` to `/usr/bin/tend` and validate with `sudo visudo -cf /etc/sudoers.d/tend`.
+3. Remove the old standalone binary: `sudo rm -f /usr/local/bin/tend`.
+4. Run **Refresh** on the host in Backplane.
 
 ### Day to day
 
