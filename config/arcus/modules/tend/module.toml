@@ -4,4 +4,5 @@ description = "tend system updater own-build and personal workflow config"
 category    = "system"
 
 [packages]
-local = ["tend"]  # pkg/: installed to /usr/bin/tend
+pacman = ["git", "go"]  # build dependencies for unattended own-build
+local  = ["tend"]  # pkg/: installed to /usr/bin/tend

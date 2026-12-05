@@ -6,4 +6,5 @@ description = "aurlock for AUR packages; its approvals are tracked in dot"
 category    = "system"
 
 [packages]
-local = ["aurlock"]  # pkg/: installs AUR packages only at approved commits
+pacman = ["git", "go"]  # build dependencies for unattended own-build
+local  = ["aurlock"]  # pkg/: installs AUR packages only at approved commits

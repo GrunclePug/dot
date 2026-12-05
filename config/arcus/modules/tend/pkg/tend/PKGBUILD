@@ -2,8 +2,8 @@
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
 # (pkgver is VERSION from config.mk at that commit).
 pkgname=tend
-pkgver=0.2.2
-_commit=7bfedcaf320061a5901fb60e24f2aeec249ff9c2
+pkgver=0.3.0
+_commit=ae131d7408b4f6f81c4c53be2c8d88c6b3a45f99
 pkgrel=1
 pkgdesc="Configurable multi-distro system update workflow manager"
 arch=(x86_64)

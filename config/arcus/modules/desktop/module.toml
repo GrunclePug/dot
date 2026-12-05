@@ -10,5 +10,6 @@ pacman = [
   "pavucontrol", "qpwgraph",
   "network-manager-applet", "nm-connection-editor",
   "libnotify",
+  "go", "pkgconf",   # build dependencies for vshot own-build
 ]
 local = ["vshot"]   # pkg/vshot: built from a pinned commit on GitHub
