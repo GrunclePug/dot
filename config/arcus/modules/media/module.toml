@@ -1,0 +1,9 @@
+description = "Media download and processing tools: yt-dlp, gallery-dl, ffmpeg"
+category    = "apps"
+
+[packages]
+pacman = [
+  "yt-dlp",      # video/audio extraction (YouTube videos & Shorts, etc.)
+  "gallery-dl",  # image/video gallery extraction (Twitter/X, Instagram, etc.)
+  "ffmpeg",      # video muxing, probing (ffprobe) and thumbnails
+]

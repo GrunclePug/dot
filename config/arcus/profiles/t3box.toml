@@ -17,6 +17,7 @@ modules = [
   "browser",
   "syncthing",
   "share",     # the shared drive on andromeda
+  "media",
   "node-exporter",
   "aurlock",
   "tend",

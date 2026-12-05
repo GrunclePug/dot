@@ -17,6 +17,7 @@ modules = [
   "apps",
   "browser",
   "creative",
+  "media",
   "syncthing",
   "share",     # the shared drive on andromeda
   "aurlock",
