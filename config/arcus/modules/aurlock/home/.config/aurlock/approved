@@ -1,7 +1,7 @@
 # pkgbase  commit  version  maintainer  approved  network
-solidcraft-bin e9a05a9882271a8c76d9cbdd072e1c48cf563175 0.54.1-1 FrogSnot 2026-12-03 offline
+solidcraft-bin 0d71dbe7ae689a9289356d8a63875bf3639b8a71 0.55.0-1 FrogSnot 2026-12-05 offline
 protonplus 790e3c4446ae3494f6b74cf43f1b0a2633fcde7d 0.6.9-1 yochananmarqos 2026-11-28 offline
-zen-browser-bin 5c3a0873b226dbeff1d3603a0e646c4fddef8bf9 1.25b-1 Larvey 2026-12-03 offline
+zen-browser-bin b7697508f96d13d1f0c177d3704701b4fe271f2e 1.25.1b-1 Larvey 2026-12-05 offline
 via-bin 121344f918072d981eadb29330c084972373208a 3.0.0-0 buddyspencer 2026-10-28 offline
 orca-slicer-bin a9b0dee158b35031c1dc4ac93da9d78f62b4b203 2.5.3-1 JoveYu 2026-12-03 offline
 helium-browser-bin 76347646e066828cd56ced294c04ad2bf63fb23f 0.22.7.1-1 playleft 2026-12-05 offline
