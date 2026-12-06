@@ -1,36 +1,48 @@
 # wvol: a volume slider that drops down where you click, for Wayland bars.
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
-# (pkgver is VERSION from config.mk at that commit).
+# (pkgver is package.version from Cargo.toml at that commit).
 pkgname=wvol
-pkgver=0.1.1
-_commit=d53a1eff4965bbe8e262cb0795d31b2479a13b40
+pkgver=0.2.0
+_commit=4ab4552434295b2242bdf58be42b073909aa69ed
 pkgrel=1
 pkgdesc="A volume slider that drops down where you click, for Wayland bars"
 arch=(x86_64)
 url="https://github.com/GrunclePug/wvol"
-license=(MIT)
-depends=(wireplumber)
-makedepends=(git go)
+license=(MIT OFL-1.1)
+depends=(glibc gcc-libs wireplumber libxkbcommon)
+makedepends=(git cargo pkgconf)
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')
 
-# Go's module cache stays in the build directory, not in ~/go: builds run
-# in a clean environment (the installer, arcus apply), not your shell.
+# Keep Cargo's crate cache inside the build directory so builds run cleanly
+# without touching ~/.cargo. If rustup has no default toolchain yet (such as
+# during a fresh arcus-install run), install a minimal stable toolchain in
+# $srcdir/rustup for this build only.
 prepare() {
   cd $pkgname
-  GOPATH="$srcdir/go" GOFLAGS=-modcacherw go mod download
+  export CARGO_HOME="$srcdir/cargo"
+  if command -v rustup >/dev/null 2>&1 && ! rustup show active-toolchain >/dev/null 2>&1; then
+    export RUSTUP_HOME="$srcdir/rustup"
+    rustup toolchain install stable --profile minimal --no-self-update
+    rustup default stable
+  fi
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
-# wvol is pure Go: its Makefile builds a static binary with cgo off, so
-# makepkg's C flags don't apply.
 build() {
   cd $pkgname
-  export GOPATH="$srcdir/go"
-  make GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  export CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR=target
+  export CARGO_NET_OFFLINE=true
+  if [ -d "$srcdir/rustup" ]; then
+    export RUSTUP_HOME="$srcdir/rustup"
+  fi
+  make build
 }
 
 package() {
   cd $pkgname
   make PREFIX=/usr DESTDIR="$pkgdir" install
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 assets/FiraSans-LICENSE "$pkgdir/usr/share/licenses/$pkgname/FiraSans-LICENSE"
 }

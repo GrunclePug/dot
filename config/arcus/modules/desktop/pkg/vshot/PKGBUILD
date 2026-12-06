@@ -1,36 +1,45 @@
 # vshot: screen selection and capture for X11 and Wayland.
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
-# (pkgver is VERSION from config.mk, then the commit count and short hash:
-# git rev-list --count <commit>).
+# (pkgver is package.version from Cargo.toml at that commit).
 pkgname=vshot
-pkgver=0.1.0.r11.g3d83186
-_commit=3d83186cf702e6d1682e0f08fc211030723c3ce0
-pkgrel=2
+pkgver=0.2.0
+_commit=4709c96cf4f220bf9b1f4b35ad4b2ee58749af41
+pkgrel=1
 pkgdesc="Screen selection and capture tool for X11 and Wayland"
 arch=(x86_64)
 url="https://github.com/GrunclePug/vshot"
 license=(MIT)
-depends=(glibc libxkbcommon)
-makedepends=(git go pkgconf)
+depends=(glibc gcc-libs)
+makedepends=(git cargo)
 optdepends=('xclip: copy to the clipboard on X11'
             'wl-clipboard: copy to the clipboard on Wayland')
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')
 
-# Go's module cache stays in the build directory, not in ~/go: builds run
-# in a clean environment (the installer, arcus apply), not your shell.
+# Keep Cargo's crate cache inside the build directory so builds run cleanly
+# without touching ~/.cargo. If rustup has no default toolchain yet (such as
+# during a fresh arcus-install run), install a minimal stable toolchain in
+# $srcdir/rustup for this build only.
 prepare() {
   cd $pkgname
-  GOPATH="$srcdir/go" GOFLAGS=-modcacherw go mod download
+  export CARGO_HOME="$srcdir/cargo"
+  if command -v rustup >/dev/null 2>&1 && ! rustup show active-toolchain >/dev/null 2>&1; then
+    export RUSTUP_HOME="$srcdir/rustup"
+    rustup toolchain install stable --profile minimal --no-self-update
+    rustup default stable
+  fi
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
-# vshot needs cgo (libxkbcommon), so the build follows Arch's Go package
-# guidelines: makepkg's C flags for cgo, PIE and external linking.
 build() {
   cd $pkgname
-  export GOPATH="$srcdir/go"
-  export CGO_CPPFLAGS="$CPPFLAGS" CGO_CFLAGS="$CFLAGS" CGO_CXXFLAGS="$CXXFLAGS" CGO_LDFLAGS="$LDFLAGS"
-  make GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw" LDFLAGS="-linkmode=external -X main.Version=${pkgver%%.r*}"
+  export CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR=target
+  export CARGO_NET_OFFLINE=true
+  if [ -d "$srcdir/rustup" ]; then
+    export RUSTUP_HOME="$srcdir/rustup"
+  fi
+  make build
 }
 
 package() {
