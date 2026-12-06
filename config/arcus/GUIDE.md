@@ -100,7 +100,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 | `arcus on <module or profile>` | Turns it on and records it in the host file; a conflicting module (another theme) is swapped out |
 | `arcus off <module or profile>` | Turns it off: removes what it installed or took over, unless another module lists it or it's protected (`-f` also turns off what requires it) |
 | `arcus clean` | Removes packages no module lists, marks the rest's install reasons (shows its plan first) |
-| `arcus doctor` | Checks state, files and the host file; lists packages no module lists; reports a stale machine module and units, groups and AUR approvals no module lists; `-fix` repairs what is safe |
+| `arcus doctor` | Checks state, files and the host file; lists packages no module lists; reports a stale machine module and units, groups and AUR approvals no module lists; `--fix` repairs what is safe |
 | `arcus machine` | Writes this machine's module again (kernel, bootloader, filesystems, swap) |
 | `arcus update` | Replaces arcus with the latest release, checksum-verified; `doctor` says when one is out |
 | `arcus rebuild <package>` | Builds an own build again although its recipe didn't change |
@@ -109,6 +109,10 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 | `arcus rollback <entry>` | Puts the host file's profiles and modules back as of an entry and applies them (shows the plan and asks, like `apply`); it doesn't change dot |
 
 `-n` shows the plan without asking or doing anything.
+
+Use `--help` for a command's flags. `on` and `off` accept flags before or after the name, for example `arcus off aurora -f`.
+
+On hosts configured for unattended arcus, update any per-host sudoers rule matching `arcus exec-system -stage *` when upgrading to arcus 0.23.0. Use the installed binary path and verify access with `arcus status --json --probe-sudo`. See the [arcus sudoers rules](https://github.com/grunclepug/arcus#passwordless-sudo).
 
 ### tend (system updates)
 
