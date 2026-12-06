@@ -2,8 +2,8 @@
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
 # (pkgver is package.version from Cargo.toml at that commit).
 pkgname=wvol
-pkgver=0.2.0
-_commit=4ab4552434295b2242bdf58be42b073909aa69ed
+pkgver=0.2.1
+_commit=5fcee4bcc5757543493d7c80616222c09df88c84
 pkgrel=1
 pkgdesc="A volume slider that drops down where you click, for Wayland bars"
 arch=(x86_64)

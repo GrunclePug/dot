@@ -2,8 +2,8 @@
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
 # (pkgver is package.version from Cargo.toml at that commit).
 pkgname=vshot
-pkgver=0.2.0
-_commit=4709c96cf4f220bf9b1f4b35ad4b2ee58749af41
+pkgver=0.2.1
+_commit=e5df00a42ebaf069eddbf179bbc14fb267126d38
 pkgrel=1
 pkgdesc="Screen selection and capture tool for X11 and Wayland"
 arch=(x86_64)
