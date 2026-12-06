@@ -1,0 +1,19 @@
+# In no profile: turn on where you want to run Android VMs with droid (arcus on droid).
+description = "Android VM sandbox host runtime for droid: QEMU D-Bus display, virtio-gpu (Venus/VirGL), PipeWire audio, UEFI firmware, adb"
+category    = "apps"
+
+[packages]
+pacman = [
+  "qemu-base",
+  "qemu-ui-dbus",
+  "qemu-ui-opengl",
+  "qemu-hw-display-virtio-gpu",
+  "qemu-hw-display-virtio-gpu-gl",
+  "qemu-hw-display-virtio-gpu-pci",
+  "qemu-hw-display-virtio-gpu-pci-gl",
+  "qemu-hw-display-virtio-vga",
+  "qemu-hw-display-virtio-vga-gl",
+  "qemu-audio-pipewire",
+  "edk2-ovmf",
+  "android-tools",
+]
