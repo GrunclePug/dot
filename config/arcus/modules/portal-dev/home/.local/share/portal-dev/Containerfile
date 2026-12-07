@@ -1,0 +1,9 @@
+# PHP as the portal's server has it: Debian 13's packages, the same list.
+FROM docker.io/library/debian:13
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      php8.4-cli php8.4-bcmath php8.4-curl php8.4-gd php8.4-intl php8.4-mbstring \
+      php8.4-mysql php8.4-opcache php8.4-readline php8.4-xml php8.4-zip \
+      composer git unzip make wget openssl ca-certificates mariadb-client \
+ && rm -rf /var/lib/apt/lists/*
+COPY php.ini /etc/php/8.4/cli/conf.d/90-portal-dev.ini

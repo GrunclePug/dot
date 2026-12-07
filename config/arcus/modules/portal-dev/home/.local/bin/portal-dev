@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# portal-dev: the PHP image and the MariaDB unit for portal development.
+set -euo pipefail
+image=localhost/portal-php
+share=${XDG_DATA_HOME:-$HOME/.local/share}/portal-dev
+
+usage() { sed -n 's/^#   portal-dev/portal-dev/p' "$HOME/.config/arcus/modules/portal-dev/module.toml" >&2; exit 2; }
+
+# run CMD... in the PHP image: the project (the git top level, else the current
+# directory) at its own path, as me, on the host's network (so 127.0.0.1:3306
+# and artisan serve's port are the laptop's), with a home of its own that keeps
+# Composer's cache and tinker's history.
+run() {
+	local top tty=()
+	top=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+	[[ -t 0 && -t 1 ]] && tty=(-t)
+	podman image exists "$image" || build
+	mkdir -p "$share/home"
+	exec podman run --rm -i "${tty[@]}" --userns=keep-id --network=host \
+		--security-opt label=disable \
+		-e HOME="$HOME" -e TERM="${TERM:-xterm}" \
+		-v "$share/home:$HOME" -v "$top:$top" -w "$PWD" \
+		"$image" "$@"
+}
+
+# the module's files are links into dot; build from where they really are
+build() {
+	local dir
+	dir=$(dirname "$(readlink -f "$share/Containerfile")")
+	podman build --pull=always --no-cache -t "$image" "$dir"
+}
+
+case ${1:-} in
+build) build ;;
+shell) shift; run bash "$@" ;;
+run) shift; run "$@" ;;
+db)
+	case ${2:-} in
+	start|stop|status) systemctl --user "$2" portal-db ;;
+	sql) shift 2; exec podman exec -it portal-db mariadb -uportal -pportal "$@" ;;
+	*) usage ;;
+	esac ;;
+*) usage ;;
+esac

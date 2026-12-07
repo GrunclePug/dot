@@ -1,0 +1,12 @@
+# MariaDB for portal development (portal-dev module). No [Install]: start it
+# by hand (portal-dev db start). Data stays in the volume portal-db.
+[Unit]
+Description=MariaDB 11.8 for portal development
+
+[Container]
+Image=docker.io/library/mariadb:11.8
+ContainerName=portal-db
+PublishPort=127.0.0.1:3306:3306
+Volume=portal-db:/var/lib/mysql
+Volume=%h/.local/share/portal-dev/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+Environment=MARIADB_USER=portal MARIADB_PASSWORD=portal MARIADB_RANDOM_ROOT_PASSWORD=1 TZ=America/Vancouver

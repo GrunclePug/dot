@@ -1,0 +1,15 @@
+# The work portal's development environment on the laptop, all in one module.
+# PHP runs from a Debian 13 image with Debian's own PHP 8.4 packages, the
+# same ones the portal's server runs; `php` and `composer` in ~/.local/bin
+# run it on the current project. MariaDB 11.8, the server's version, runs in
+# podman as the user unit portal-db, started by hand, never at boot.
+# Nothing here names a host or a database: the project's own setup does.
+#
+#   portal-dev build       build (or rebuild, with Debian's updates) the PHP image
+#   portal-dev db start    start MariaDB on 127.0.0.1:3306 (user and password: portal)
+#   portal-dev db stop
+#   portal-dev db sql      a mariadb shell as portal
+#   portal-dev shell       a shell in the PHP image, in the current project
+description = "Work portal development: Debian 13's PHP 8.4 and Composer in podman, MariaDB 11.8 as a user unit"
+category    = "dev"
+requires    = ["dev"]   # podman

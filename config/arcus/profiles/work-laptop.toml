@@ -21,4 +21,5 @@ modules = [
   "tend",
   "battery",
   "work",
+  "portal-dev",  # the work portal's development environment
 ]
