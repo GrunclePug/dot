@@ -16,6 +16,7 @@ pacman = [
   "rustup",   # rust-analyzer comes from rustup too, in step with the toolchain
   "cargo-audit",   # RustSec advisory scanner (`make vuln` in Rust repos)
   "vulkan-swrast",   # lavapipe, software Vulkan for headless render tests
+  "sway",   # headless compositor for larp's GPU bench (bench/bench.sh)
   "npm",   # Mason installs basedpyright and bash-language-server with it
   "uv",   # Python projects, tools and interpreters
   "android-tools",   # adb
