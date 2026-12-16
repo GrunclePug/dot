@@ -135,9 +135,12 @@ rm -rf "$TMP"
 |---------|------|
 | `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts |
 | `tend --skip packages` | Run non-package stages (blocks AUR on Arch if `pacman -Qu` has pending repo updates) |
+| `tend --only post-checks` | Review advisories and compare configuration files without upgrading packages |
 | `tend check --json` | Read-only status check (`packages`, `aurlock outdated`, config drift, `checkrebuild`, reboot & configured service drift) |
 | `tend restart <service>` | Run the configured restart command for a watched `[[service]]` (e.g. `tend restart t3code`; refuses when invoked inside its unit's cgroup) |
 | `tend update` | Checksum-verified self-update of standalone `/usr/local/bin/tend` (refuses for package-managed `/usr/bin/tend`; interactive manual `sudo` only; never in `NOPASSWD`) |
+
+After a completed interactive run, enter a file number at the prompt to see a read-only diff or press Enter to finish. On Arch, investigate flagged packages with `checkrebuild -v` before rebuilding. Bundled libraries and optional components can trigger false positives.
 
 **Opt-in `sudoers` for Backplane unattended updates (per-host only; never deployed automatically via `dot`):** write `/etc/sudoers.d/tend` (`chmod 0440`) using the path installed on that host (`/usr/bin/tend` on Arch own-build, `/usr/local/bin/tend` on Debian/Ubuntu) and validate with `sudo visudo -cf /etc/sudoers.d/tend`:
 
