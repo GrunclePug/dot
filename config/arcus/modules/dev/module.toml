@@ -18,6 +18,7 @@ pacman = [
   "vulkan-swrast",   # lavapipe, software Vulkan for headless render tests
   "sway",   # headless compositor for larp's GPU bench (bench/bench.sh)
   "npm",   # Mason installs basedpyright and bash-language-server with it
+  "bun",   # JavaScript/TypeScript runtime (used by larp multiplayer gateway/bridge)
   "uv",   # Python projects, tools and interpreters
   "android-tools",   # adb
   "gitleaks",   # look for committed secrets: gitleaks git <repo>
