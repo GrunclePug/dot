@@ -92,7 +92,7 @@ riverctl set-cursor-warp disabled
 for pad in $(riverctl list-inputs | grep -i touchpad); do
     riverctl input "$pad" tap enabled
     riverctl input "$pad" natural-scroll enabled
-    riverctl input "$pad" disable-while-typing enabled
+    riverctl input "$pad" disable-while-typing disabled
 done
 
 # --- extras dwm doesn't bind (unchanged from the dwm-lookalike) ----------

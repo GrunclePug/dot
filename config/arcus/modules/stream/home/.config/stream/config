@@ -70,8 +70,9 @@ mod alt
 repeat-delay 600
 repeat-rate 25
 
-# Input devices: tap to click, natural scrolling and no touchpad while typing
-input touchpad tap on natural-scroll on dwt on
+# Input devices: tap to click and natural scrolling; the touchpad keeps working
+# while keys are held (games, holding a key while moving the pointer)
+input touchpad tap on natural-scroll on dwt off
 
 # Scratchpads
 scratchpad term foot-scratch foot --app-id foot-scratch
