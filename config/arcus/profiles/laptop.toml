@@ -25,4 +25,5 @@ modules = [
   "arduino",
   "gaming",
   "battery",
+  "crashcart",
 ]

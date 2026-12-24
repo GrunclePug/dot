@@ -4,7 +4,7 @@ How to install a machine from this repository, what to do right after, how to br
 
 ## Install from the Arch ISO
 
-1. **Make the USB stick:** write the [Arch ISO](https://archlinux.org/download/) to it.
+1. **Make the USB stick:** write the [Arch ISO](https://archlinux.org/download/) to it. Without a stick, `crashcart boot` on a laptop cabled to the machine replaces steps 1 to 3.
 2. **Boot the ISO** (UEFI or BIOS both work) and get online: wired works by itself; for Wi-Fi run `iwctl`, then `station wlan0 connect <network>`.
 3. **Download the installer** from the latest release and start it; `arcus` must sit next to it:
    ```sh
@@ -165,6 +165,23 @@ After a completed interactive run, enter a file number at the prompt to see a re
 2. Update `/etc/sudoers.d/tend` from `/usr/local/bin/tend` to `/usr/bin/tend` and validate with `sudo visudo -cf /etc/sudoers.d/tend`.
 3. Remove the old standalone binary: `sudo rm -f /usr/local/bin/tend`.
 4. Run **Refresh** on the host in Backplane.
+
+### crashcart (the Ethernet port as a repair kit)
+
+[`crashcart`](https://github.com/grunclepug/crashcart) helps machines with no screen or no network through a cable from the laptop's Ethernet port. The `crashcart` module (in the `laptop` profile) installs it as an own build at `/usr/bin/crashcart`.
+
+| Command | Does |
+|---------|------|
+| `crashcart share` | Gives the machine on the cable internet through the Wi-Fi and shows the address it got |
+| `crashcart find` | Finds a device whose address nobody remembers and puts the laptop on its network |
+| `crashcart where` | Shows the switch, port and VLAN a cable leads to |
+| `crashcart boot` | Network-boots the Arch ISO on a bare machine and opens `arcus-install` on its screen; the disk is still confirmed there |
+| `crashcart stop` | Removes what a killed session left behind |
+
+- `share`, `find` and `boot` run until Ctrl-C, then put the port back.
+- `share` and `boot` refuse a cable that leads to a real network. There is no way to skip that.
+- The machine for `boot` needs network boot (PXE) turned on, Secure Boot off and at least 3 GB of RAM.
+- If Docker is on, `share` prints the firewall commands the machine needs to get online.
 
 ### Day to day
 

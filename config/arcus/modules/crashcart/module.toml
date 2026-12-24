@@ -1,0 +1,12 @@
+# crashcart: the Ethernet port as a repair kit for machines with no screen or
+# no network, installed as an own build at /usr/bin/crashcart.
+description = "crashcart: share internet, find devices and network-boot over the Ethernet port"
+category    = "system"
+
+[packages]
+pacman = [
+  "git", "go",  # build dependencies for unattended own-build
+  "dnsmasq",    # NetworkManager's shared mode runs it, only while crashcart shares
+  "ipxe",       # crashcart boot
+]
+local = ["crashcart"]  # pkg/: installed to /usr/bin/crashcart
