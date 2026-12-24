@@ -59,7 +59,11 @@ SELECT
     FROM orchestration_v2_projection_runtime_requests q
     WHERE q.thread_id = t.thread_id AND q.status = 'pending'
     ORDER BY q.created_at DESC LIMIT 1),
-  (SELECT json_array(r.status, r.completed_at) FROM orchestration_v2_projection_runs r
+  (SELECT json_array(r.status, r.completed_at,
+      -- An armed resume counts for the run it was armed on; later runs leave it behind.
+      json_extract(t.payload_json, '$.limitRecovery.autoResume') IS 1
+        AND json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id)
+    FROM orchestration_v2_projection_runs r
     WHERE r.thread_id = t.thread_id AND r.status NOT IN ('cancelled', 'rolled_back')
     ORDER BY r.ordinal DESC LIMIT 1),
   EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
@@ -74,7 +78,6 @@ SELECT
         OR json_extract(b.value, '$.kind') = 'subagent'))
   OR EXISTS (SELECT 1 FROM json_each(t.payload_json, '$.pullRequests') l
     WHERE json_type(l.value, '$.watch') = 'object')
-  OR json_extract(t.payload_json, '$.limitRecovery.autoResume') IS 1
 FROM orchestration_v2_projection_threads t
 WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
   AND {field('settledOverride')} IS NOT 'settled'
@@ -136,7 +139,9 @@ def waiting_threads():
                 "what": "NEEDS YOUR ANSWER" if kind == "user_input" else "NEEDS YOUR APPROVAL",
                 "since": seconds(created)})
         elif pinned and not working and not snoozed:
-            status, completed = json.loads(run) if run else (None, None)
+            status, completed, resumes = json.loads(run) if run else (None, None, False)
+            if resumes:
+                continue
             since = seconds(completed) if completed else None
             if since and now - since < GRACE:
                 continue
