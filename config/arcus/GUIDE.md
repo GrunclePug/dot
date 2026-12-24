@@ -168,7 +168,7 @@ After a completed interactive run, enter a file number at the prompt to see a re
 
 ### crashcart (the Ethernet port as a repair kit)
 
-[`crashcart`](https://github.com/grunclepug/crashcart) helps machines with no screen or no network through a cable from the laptop's Ethernet port. The `crashcart` module (in the `laptop` profile) installs it as an own build at `/usr/bin/crashcart`.
+[`crashcart`](https://github.com/grunclepug/crashcart) helps machines with no screen or no network through a cable from the laptop's Ethernet port. The `crashcart` module (in the `laptop` profile) installs it as an own build at `/usr/bin/crashcart`. On a Debian 13 or Ubuntu 24.04/26.04 laptop, install the release binary at `/usr/local/bin/crashcart` as its [README](https://github.com/grunclepug/crashcart#download) shows; it names the packages it needs.
 
 | Command | Does |
 |---------|------|
@@ -181,7 +181,7 @@ After a completed interactive run, enter a file number at the prompt to see a re
 - `share`, `find` and `boot` run until Ctrl-C, then put the port back.
 - `share` and `boot` refuse a cable that leads to a real network. There is no way to skip that.
 - The machine for `boot` needs network boot (PXE) turned on, Secure Boot off and at least 3 GB of RAM.
-- If Docker is on, `share` prints the firewall commands the machine needs to get online.
+- If Docker or `ufw` is on, `share` and `boot` print the firewall commands the machine may need, and how to undo them.
 
 ### Day to day
 
