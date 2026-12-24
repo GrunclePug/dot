@@ -2,8 +2,8 @@
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
 # (pkgver is VERSION from config.mk at that commit).
 pkgname=wormhole
-pkgver=0.1.0
-_commit=5d76dc4b532dbfb8179cdb5ac2123424c8280a15
+pkgver=0.1.1
+_commit=a2d9f050537e83a0b52bfb4b572250e0576c77a1
 pkgrel=1
 pkgdesc="Send files, text and TCP connections from one computer to another with a short code"
 arch=(x86_64)
