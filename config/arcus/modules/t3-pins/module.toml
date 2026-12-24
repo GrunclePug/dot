@@ -1,6 +1,7 @@
 # Popups for T3 Code threads that wait for their user, for machines someone
-# sits at; their look and place are in wl-base's mako config. Other machines' threads are read over SSH and need nothing installed there;
-# their SSH aliases go in ~/.config/t3_pins/hosts, one per line (not in dot).
+# sits at; their look and place are in wl-base's mako config. Other machines'
+# threads are read over SSH and need nothing installed there; their SSH
+# aliases go in ~/.config/t3_pins/hosts, one per line (not in dot).
 description = "Popups for T3 Code threads that wait for you: pinned and idle, or asking something (started by both sessions)"
 category    = "dev"
 # desktop brings notify-send, paplay and the alert sound (through pavucontrol);
