@@ -112,7 +112,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 
 Use `--help` for a command's flags. `on` and `off` accept flags before or after the name, for example `arcus off aurora -f`.
 
-On hosts configured for unattended arcus, update any per-host sudoers rule matching `arcus exec-system -stage *` when upgrading to arcus 0.23.0. Use the installed binary path and verify access with `arcus status --json --probe-sudo`. See the [arcus sudoers rules](https://github.com/grunclepug/arcus#passwordless-sudo).
+On hosts configured for unattended arcus, update any per-host sudoers rule matching `arcus exec-system -stage *` when upgrading to arcus 0.23.0. Use the installed binary path and verify access with `arcus status --json --probe-sudo`. See the [arcus sudoers rules](https://github.com/grunclepug/arcus/blob/master/docs/configuration.md#passwordless-sudo).
 
 ### tend (system updates)
 
