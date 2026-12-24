@@ -1,0 +1,252 @@
+#!/usr/bin/python3 -I
+"""Repeat a desktop alert while a pinned T3 Code thread is idle.
+
+Covers this machine and every SSH alias in ~/.config/t3_pins/hosts (one per
+line). An alert comes as soon as a thread goes idle, then every 30 seconds
+until each one is working again, snoozed, settled or unpinned.
+
+Each machine runs `t3_pins --watch`, which reads T3's database (read-only) and
+prints the idle threads every few seconds. Over SSH the script is sent along,
+so the other machine needs only python. A machine that is off or out of reach
+is retried quietly.
+"""
+
+import html
+import json
+import os
+import selectors
+import sqlite3
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+REPEAT = 30          # seconds between alerts
+POLL = 5             # seconds between looks at the database
+GRACE = 10           # a run this fresh may only be between two turns
+GATHER = 2           # wait this long for other new threads, for one alert
+RETRY = 60           # seconds before reconnecting to a machine
+STALE = 30           # forget a machine that has said nothing for this long
+BROKEN_AFTER = 300   # report a database that can't be read for this long
+SOUND = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
+HOSTS = os.path.expanduser("~/.config/t3_pins/hosts")
+USERDATA = os.path.expanduser("~/.t3/userdata")
+
+ACTIVE = "('queued', 'preparing', 'starting', 'running', 'waiting')"
+
+# One row per pinned thread. `working` follows T3's own idea of a thread that
+# will carry on by itself: an active run, a running delegate, a background task
+# the agent waits for, a watched pull request, or a usage limit it resumes from.
+QUERY = f"""
+SELECT
+  t.title,
+  json_extract(t.payload_json, '$.snoozedUntil'),
+  (SELECT r.status FROM orchestration_v2_projection_runs r
+    WHERE r.thread_id = t.thread_id AND r.status NOT IN ('cancelled', 'rolled_back')
+    ORDER BY r.ordinal DESC LIMIT 1),
+  (SELECT r.completed_at FROM orchestration_v2_projection_runs r
+    WHERE r.thread_id = t.thread_id AND r.status NOT IN ('cancelled', 'rolled_back')
+    ORDER BY r.ordinal DESC LIMIT 1),
+  EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
+    WHERE q.thread_id = t.thread_id AND q.status = 'pending'),
+  EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
+    WHERE r.thread_id = t.thread_id AND r.status IN {ACTIVE}
+      AND json_extract(r.payload_json, '$.queueHeld') IS NOT 1)
+  OR EXISTS (SELECT 1 FROM orchestration_v2_projection_subagents s
+    WHERE s.thread_id = t.thread_id AND s.status IN {ACTIVE})
+  OR EXISTS (SELECT 1 FROM orchestration_v2_projection_provider_threads p,
+      json_each(p.payload_json, '$.pendingBackgroundTasks') b
+    WHERE p.thread_id = t.thread_id
+      AND (json_extract(b.value, '$.awaited') = 1
+        OR json_extract(b.value, '$.kind') = 'subagent'))
+  OR EXISTS (SELECT 1 FROM json_each(t.payload_json, '$.pullRequests') l
+    WHERE json_type(l.value, '$.watch') = 'object')
+  OR json_extract(t.payload_json, '$.limitRecovery.autoResume') IS 1
+FROM orchestration_v2_projection_threads t
+WHERE json_extract(t.payload_json, '$.pinnedAt') IS NOT NULL
+  AND t.deleted_at IS NULL AND t.archived_at IS NULL
+  AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
+ORDER BY json_extract(t.payload_json, '$.pinnedAt')
+"""
+
+
+def age(stamp):
+    """Seconds since one of T3's ISO timestamps."""
+    then = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return (datetime.now(timezone.utc) - then).total_seconds()
+
+
+def t3_running():
+    try:
+        with open(f"{USERDATA}/server-runtime.json") as f:
+            return os.path.exists(f"/proc/{int(json.load(f)['pid'])}")
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def idle_threads():
+    """[title, why] for each pinned thread that waits for its user."""
+    if not t3_running():
+        return []   # closed: nothing there can go on, and nothing can be answered
+    db = sqlite3.connect(f"file:{USERDATA}/statev2.sqlite?mode=ro", uri=True, timeout=10)
+    try:
+        rows = db.execute(QUERY).fetchall()
+    finally:
+        db.close()
+    idle = []
+    for title, snoozed, status, completed, asking, working in rows:
+        if asking:
+            idle.append([title, "needs an answer"])
+        elif working or (snoozed and age(snoozed) < 0):
+            continue
+        elif status is None:
+            idle.append([title, "not started"])
+        elif completed is None or age(completed) >= GRACE:
+            word = {"failed": "failed", "interrupted": "stopped"}.get(status, "done")
+            minutes = int(age(completed) // 60) if completed else 0
+            ago = (f" {minutes // 1440}d ago" if minutes >= 1440
+                   else f" {minutes // 60}h ago" if minutes >= 60
+                   else f" {minutes}m ago" if minutes else "")
+            idle.append([title, word + ago])
+    return idle
+
+
+def watch():
+    """Print this machine's idle threads forever, one JSON line per look."""
+    name = os.uname().nodename
+    while True:
+        try:
+            line = {"machine": name, "idle": idle_threads()}
+        except (sqlite3.Error, ValueError) as e:
+            line = {"machine": name, "error": str(e)}
+        try:
+            print(json.dumps(line), flush=True)   # fails once the connection is gone
+        except BrokenPipeError:
+            os._exit(0)
+        time.sleep(POLL)
+
+
+class Machine:
+    """A `--watch` running here (host None) or on an SSH alias."""
+
+    def __init__(self, host):
+        self.host = host
+        self.proc = None
+        self.buffer = b""
+        self.name = host or os.uname().nodename
+        self.idle = []
+        self.heard = 0.0
+        self.retry_at = 0.0
+        self.broken_since = None
+        self.reported = False
+
+    def start(self, selector):
+        if self.host is None:
+            command = [sys.executable, "-I", os.path.realpath(__file__), "--watch"]
+        else:
+            command = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                       "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
+                       self.host, "exec python3 -I - --watch"]
+        with open(os.path.realpath(__file__), "rb") as script:
+            self.proc = subprocess.Popen(command, stdin=script, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL)
+        self.buffer = b""
+        self.heard = time.monotonic()
+        selector.register(self.proc.stdout, selectors.EVENT_READ, self)
+
+    def stop(self, selector):
+        selector.unregister(self.proc.stdout)
+        self.proc.stdout.close()
+        self.proc.kill()
+        self.proc.wait()
+        self.proc = None
+        self.idle = []
+        self.retry_at = time.monotonic() + RETRY
+
+    def read(self, selector):
+        data = os.read(self.proc.stdout.fileno(), 65536)
+        if not data:
+            self.stop(selector)
+            return
+        self.buffer += data
+        *lines, self.buffer = self.buffer.split(b"\n")
+        for line in lines:
+            try:
+                message = json.loads(line)
+                self.name = message["machine"]
+            except (ValueError, KeyError, TypeError):
+                continue   # not ours, such as a login banner
+            self.heard = time.monotonic()
+            if "error" in message:
+                self.idle = []
+                self.broken_since = self.broken_since or self.heard
+                if not self.reported and self.heard - self.broken_since >= BROKEN_AFTER:
+                    self.reported = True
+                    notify("normal", 0, "t3_pins can't read T3's threads",
+                           f"{self.name}: {message['error']}")
+            else:
+                self.idle = message["idle"]
+                self.broken_since = None
+                self.reported = False
+
+
+def notify(urgency, timeout, title, body):
+    subprocess.run(["notify-send", "-a", "t3_pins", "-u", urgency, "-t", str(timeout),
+                    title, html.escape(body, quote=False)], check=False)
+
+
+def is_self(host):
+    """Whether an SSH alias leads back to this machine."""
+    config = subprocess.run(["ssh", "-G", host], capture_output=True, text=True).stdout
+    target = next((line.split()[1] for line in config.splitlines()
+                   if line.startswith("hostname ")), host)
+    addresses = subprocess.run(["ip", "-o", "addr"], capture_output=True, text=True).stdout
+    return target == os.uname().nodename or f" {target}/" in addresses
+
+
+def main():
+    try:
+        with open(HOSTS) as f:
+            hosts = [line.split("#")[0].strip() for line in f]
+    except FileNotFoundError:
+        hosts = []
+    machines = [Machine(None)] + [Machine(h) for h in hosts if h and not is_self(h)]
+    selector = selectors.DefaultSelector()
+    alerted = set()      # idle threads the last alert named
+    new_since = None     # when a thread it didn't name turned up
+    last = float("-inf")
+    while True:
+        now = time.monotonic()
+        for m in machines:
+            if m.proc and now - m.heard > STALE:
+                m.stop(selector)
+            elif not m.proc and now >= m.retry_at:
+                m.start(selector)
+        for key, _ in selector.select(timeout=1):
+            key.data.read(selector)
+
+        idle = [(m.name, title, why) for m in machines for title, why in m.idle]
+        threads = {(name, title) for name, title, _ in idle}
+        alerted &= threads
+        now = time.monotonic()
+        if threads - alerted:
+            new_since = new_since or now
+            due = now - new_since >= GATHER
+        else:
+            new_since = None
+            due = threads and now - last >= REPEAT
+        if due:
+            subprocess.Popen(["paplay", SOUND], stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            notify("critical", 5000,
+                   "PINNED THREAD IDLE" if len(idle) == 1 else f"{len(idle)} PINNED THREADS IDLE",
+                   "\n".join(f"{title} ({name}): {why}" for name, title, why in idle))
+            last = now
+            alerted = threads
+
+
+if __name__ == "__main__":
+    try:
+        watch() if "--watch" in sys.argv[1:] else main()
+    except KeyboardInterrupt:
+        pass

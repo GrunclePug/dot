@@ -45,6 +45,7 @@ nm-applet &
 pa-applet &
 dunst &
 command -v battery_monitor >/dev/null && battery_monitor &  # laptops only (battery module)
+command -v t3_pins >/dev/null && { pgrep -x t3_pins >/dev/null || t3_pins & }  # t3-pins module
 exec dwm
 #export XDG_SESSION_TYPE=x11
 #export XDG_CURRENT_DESKTOP=dwm

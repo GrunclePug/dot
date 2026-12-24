@@ -40,3 +40,4 @@ waybar -c "$HOME/.config/river/waybar.json" -s "$HOME/.config/river/waybar.css" 
 mako &
 [ -z "$headless" ] && nm-applet --indicator &
 command -v battery_monitor >/dev/null && { pgrep -x battery_monitor >/dev/null || battery_monitor & }  # laptops only (battery module)
+[ -z "$headless" ] && command -v t3_pins >/dev/null && { pgrep -x t3_pins >/dev/null || t3_pins & }  # t3-pins module

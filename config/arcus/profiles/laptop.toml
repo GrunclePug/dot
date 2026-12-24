@@ -13,6 +13,7 @@ modules = [
   "keyring",
   "agents",
   "t3-keyring",
+  "t3-pins",
   "stream",
   "apps",
   "browser",
