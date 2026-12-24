@@ -8,5 +8,6 @@ pacman = [
   "git", "go",  # build dependencies for unattended own-build
   "dnsmasq",    # NetworkManager's shared mode runs it, only while crashcart shares
   "ipxe",       # crashcart boot
+  "debian-archive-keyring",  # crashcart boot debian
 ]
 local = ["crashcart"]  # pkg/: installed to /usr/bin/crashcart
