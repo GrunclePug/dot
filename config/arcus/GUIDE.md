@@ -188,7 +188,7 @@ After a completed interactive run, enter a file number at the prompt to see a re
 - **Edit a file a module deploys in `$HOME`:** edit it in `~/builds/dot`; it's a link, so the change is live. Commit and push.
 - **Add or remove a module's file, change `module.toml`, or edit a system file (`system/`):** then `arcus apply`.
 - **Turn a module on or off:** `arcus on <module>` / `arcus off <module>`. It only changes this machine; dot changes only when a module or profile does.
-- **Pinned T3 threads:** while a pinned thread is idle, `t3_pins` alerts every 30 seconds. Answer, snooze, settle or unpin it to stop that; `pkill -x t3_pins` stops the alerts until the next login. To include other machines' threads, list their SSH aliases in `~/.config/t3_pins/hosts`.
+- **Pinned T3 threads:** while a pinned thread is idle, `t3_pins` alerts every 30 seconds, except while T3 Code has the focus. Answer, snooze, settle or unpin it to stop that; `pkill -x t3_pins` stops the alerts until the next login. To include other machines' threads, list their SSH aliases in `~/.config/t3_pins/hosts`.
 - **Monitors changed** (another monitor, another desk, a new arrangement): arrange them with `wlr-randr` if needed, then `wmon`. It keeps the profiles for other sets of monitors.
 - **Switch theme:** `arcus on h2o` (or `aurora`, `nebula`), then log out and back in.
 - **Own builds** (`pkg/<name>/PKGBUILD`): change the recipe and `arcus apply` rebuilds it; bump `_commit` and `pkgver` together to update.

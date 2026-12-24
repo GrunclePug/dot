@@ -3,7 +3,8 @@
 
 Covers this machine and every SSH alias in ~/.config/t3_pins/hosts (one per
 line). An alert comes as soon as a thread goes idle, then every 30 seconds
-until each one is working again, snoozed, settled or unpinned.
+until each one is working again, snoozed, settled or unpinned. While T3 Code
+has the focus (known only in stream), alerts are skipped.
 
 Each machine runs `t3_pins --watch`, which reads T3's database (read-only) and
 prints the idle threads every few seconds. Over SSH the script is sent along,
@@ -28,6 +29,7 @@ GATHER = 2           # wait this long for other new threads, for one alert
 RETRY = 60           # seconds before reconnecting to a machine
 STALE = 30           # forget a machine that has said nothing for this long
 BROKEN_AFTER = 300   # report a database that can't be read for this long
+T3_APP_ID = "com.t3tools.T3Code"
 SOUND = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
 HOSTS = os.path.expanduser("~/.config/t3_pins/hosts")
 USERDATA = os.path.expanduser("~/.t3/userdata")
@@ -195,6 +197,20 @@ def notify(urgency, timeout, title, body):
                     title, html.escape(body, quote=False)], check=False)
 
 
+def t3_focused():
+    """Whether T3 Code's window has the focus, asked of stream."""
+    try:
+        # watch prints the current state first; it would wait for a stopped swm.
+        with subprocess.Popen(["timeout", "1", "streamctl", "watch"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as watcher:
+            line = watcher.stdout.readline()
+            watcher.terminate()
+        return any(output["focused"] and output["app_id"] == T3_APP_ID
+                   for output in json.loads(line)["outputs"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def is_self(host):
     """Whether an SSH alias leads back to this machine."""
     config = subprocess.run(["ssh", "-G", host], capture_output=True, text=True).stdout
@@ -236,11 +252,12 @@ def main():
             new_since = None
             due = threads and now - last >= REPEAT
         if due:
-            subprocess.Popen(["paplay", SOUND], stderr=subprocess.DEVNULL,
-                             start_new_session=True)
-            notify("critical", 5000,
-                   "PINNED THREAD IDLE" if len(idle) == 1 else f"{len(idle)} PINNED THREADS IDLE",
-                   "\n".join(f"{title} ({name}): {why}" for name, title, why in idle))
+            if not t3_focused():
+                subprocess.Popen(["paplay", SOUND], stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+                notify("critical", 5000,
+                       "PINNED THREAD IDLE" if len(idle) == 1 else f"{len(idle)} PINNED THREADS IDLE",
+                       "\n".join(f"{title} ({name}): {why}" for name, title, why in idle))
             last = now
             alerted = threads
 

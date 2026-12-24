@@ -3,7 +3,6 @@
 # their SSH aliases go in ~/.config/t3_pins/hosts, one per line (not in dot).
 description = "Repeats a desktop alert while a pinned T3 Code thread is idle (started by both sessions)"
 category    = "dev"
-requires    = ["agents"]
-
-[packages]
-pacman = ["sound-theme-freedesktop"]   # its alert sound; python comes with agents (python-psutil)
+# desktop brings notify-send, paplay and the alert sound (through pavucontrol);
+# agents brings python (through python-psutil).
+requires    = ["agents", "desktop"]
