@@ -15,3 +15,20 @@ include=~/.config/mako/theme
 
 [urgency=critical]
 default-timeout=0
+
+# T3 threads that wait for you (t3_pins). They stay until clicked or resolved,
+# also above a fullscreen window. That layer is a stack of its own, so they
+# keep one column to the left, clear of the other notifications. The left margin
+# only moves them within their stack: mako (1.11) looks a click up by its position
+# in the stack it hit, but in every stack, and would dismiss another one there.
+[app-name=t3_pins]
+layer=overlay
+margin=0,314,2,314
+on-button-left=dismiss
+
+[app-name=t3_pins category=t3.input]
+font=monospace bold 11
+border-size=4
+border-color=#c77dff
+background-color=#4a148c
+text-color=#ffffff

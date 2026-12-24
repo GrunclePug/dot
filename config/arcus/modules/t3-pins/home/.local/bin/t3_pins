@@ -1,56 +1,67 @@
 #!/usr/bin/python3 -I
-"""Repeat a desktop alert while a pinned T3 Code thread is idle.
+"""Desktop popups for T3 Code threads that wait for their user.
+
+A pinned thread that goes idle gets a red popup, any thread that asks a
+question or needs an approval a purple one (colours: mako's config). A popup
+stays until it's clicked or the thread no longer waits: it's working again,
+answered, unpinned, snoozed or settled. The sound repeats while one is up.
+While T3 Code has the focus (known only in stream), new red popups and
+repeated sounds are held back.
 
 Covers this machine and every SSH alias in ~/.config/t3_pins/hosts (one per
-line). An alert comes as soon as a thread goes idle, then every 30 seconds
-until each one is working again, snoozed, settled or unpinned. While T3 Code
-has the focus (known only in stream), alerts are skipped.
-
-Each machine runs `t3_pins --watch`, which reads T3's database (read-only) and
-prints the idle threads every few seconds. Over SSH the script is sent along,
-so the other machine needs only python. A machine that is off or out of reach
-is retried quietly.
+line). Each machine runs `t3_pins --watch`, which reads T3's database
+(read-only) every second and prints the waiting threads. Over SSH the script is
+sent along, so the other machine needs only python. A machine that is off or
+out of reach is retried quietly, and its popups stay as they are.
 """
 
 import html
 import json
 import os
 import selectors
+import signal
 import sqlite3
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 
-REPEAT = 30          # seconds between alerts
-POLL = 5             # seconds between looks at the database
-GRACE = 10           # a run this fresh may only be between two turns
-GATHER = 2           # wait this long for other new threads, for one alert
-RETRY = 60           # seconds before reconnecting to a machine
-STALE = 30           # forget a machine that has said nothing for this long
+POLL = 1             # seconds between looks at the database
+GRACE = 2            # a run this fresh may only be between two turns
+REPEAT = 30          # seconds between sounds while a popup is up
+HEARTBEAT = 10       # a watcher prints at least this often
+STALE = 30           # reconnect to a machine that has said nothing for this long
 BROKEN_AFTER = 300   # report a database that can't be read for this long
+SOUNDS = "/usr/share/sounds/freedesktop/stereo"
+SOUND = {"input": f"{SOUNDS}/window-question.oga", "idle": f"{SOUNDS}/message-new-instant.oga"}
 T3_APP_ID = "com.t3tools.T3Code"
-SOUND = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
+SCRIPT = os.path.realpath(__file__) if "__file__" in globals() else ""   # none when sent over SSH
 HOSTS = os.path.expanduser("~/.config/t3_pins/hosts")
 USERDATA = os.path.expanduser("~/.t3/userdata")
 
 ACTIVE = "('queued', 'preparing', 'starting', 'running', 'waiting')"
 
-# One row per pinned thread. `working` follows T3's own idea of a thread that
-# will carry on by itself: an active run, a running delegate, a background task
-# the agent waits for, a watched pull request, or a usage limit it resumes from.
+
+def field(name):
+    """A thread field, spelled like T3's own index so SQLite can use it."""
+    return f"CASE WHEN json_valid(t.payload_json) THEN json_extract(t.payload_json, '$.{name}') END"
+
+
+# One row per thread that is pinned or has an open request. `working` follows
+# T3's own idea of a thread that will carry on by itself: an active run, a
+# running delegate, a background task the agent waits for, a watched pull
+# request, or a usage limit it resumes from.
 QUERY = f"""
 SELECT
-  t.title,
-  json_extract(t.payload_json, '$.snoozedUntil'),
-  (SELECT r.status FROM orchestration_v2_projection_runs r
+  t.thread_id, t.title, {field('pinnedAt')}, {field('snoozedUntil')},
+  json_extract(t.payload_json, '$.snoozedAt'),
+  (SELECT json_array(q.runtime_request_id, q.kind, q.created_at)
+    FROM orchestration_v2_projection_runtime_requests q
+    WHERE q.thread_id = t.thread_id AND q.status = 'pending'
+    ORDER BY q.created_at DESC LIMIT 1),
+  (SELECT json_array(r.status, r.completed_at) FROM orchestration_v2_projection_runs r
     WHERE r.thread_id = t.thread_id AND r.status NOT IN ('cancelled', 'rolled_back')
     ORDER BY r.ordinal DESC LIMIT 1),
-  (SELECT r.completed_at FROM orchestration_v2_projection_runs r
-    WHERE r.thread_id = t.thread_id AND r.status NOT IN ('cancelled', 'rolled_back')
-    ORDER BY r.ordinal DESC LIMIT 1),
-  EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
-    WHERE q.thread_id = t.thread_id AND q.status = 'pending'),
   EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
     WHERE r.thread_id = t.thread_id AND r.status IN {ACTIVE}
       AND json_extract(r.payload_json, '$.queueHeld') IS NOT 1)
@@ -65,17 +76,17 @@ SELECT
     WHERE json_type(l.value, '$.watch') = 'object')
   OR json_extract(t.payload_json, '$.limitRecovery.autoResume') IS 1
 FROM orchestration_v2_projection_threads t
-WHERE json_extract(t.payload_json, '$.pinnedAt') IS NOT NULL
-  AND t.deleted_at IS NULL AND t.archived_at IS NULL
-  AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
-ORDER BY json_extract(t.payload_json, '$.pinnedAt')
+WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
+  AND {field('settledOverride')} IS NOT 'settled'
+  AND ({field('pinnedAt')} IS NOT NULL
+    OR t.thread_id IN (SELECT thread_id FROM orchestration_v2_projection_runtime_requests
+      WHERE status = 'pending'))
 """
 
 
-def age(stamp):
-    """Seconds since one of T3's ISO timestamps."""
-    then = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    return (datetime.now(timezone.utc) - then).total_seconds()
+def seconds(stamp):
+    """One of T3's ISO timestamps as Unix time."""
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
 
 
 def t3_running():
@@ -86,129 +97,210 @@ def t3_running():
         return False
 
 
-def idle_threads():
-    """[title, why] for each pinned thread that waits for its user."""
+def waiting_threads():
+    """The threads that wait for their user, or None while T3 is closed.
+
+    A thread's key changes whenever it starts waiting anew, so a popup clicked
+    away stays away until then.
+    """
     if not t3_running():
-        return []   # closed: nothing there can go on, and nothing can be answered
+        return None
     db = sqlite3.connect(f"file:{USERDATA}/statev2.sqlite?mode=ro", uri=True, timeout=10)
     try:
         rows = db.execute(QUERY).fetchall()
     finally:
         db.close()
-    idle = []
-    for title, snoozed, status, completed, asking, working in rows:
-        if asking:
-            idle.append([title, "needs an answer"])
-        elif working or (snoozed and age(snoozed) < 0):
-            continue
-        elif status is None:
-            idle.append([title, "not started"])
-        elif completed is None or age(completed) >= GRACE:
-            word = {"failed": "failed", "interrupted": "stopped"}.get(status, "done")
-            minutes = int(age(completed) // 60) if completed else 0
-            ago = (f" {minutes // 1440}d ago" if minutes >= 1440
-                   else f" {minutes // 60}h ago" if minutes >= 60
-                   else f" {minutes}m ago" if minutes else "")
-            idle.append([title, word + ago])
-    return idle
+    now = time.time()
+    threads = []
+    for thread, title, pinned, snoozed_until, snoozed_at, request, run, working in rows:
+        snoozed = snoozed_until is not None and seconds(snoozed_until) > now
+        if request:
+            ident, kind, created = json.loads(request)
+            # Like T3, a snooze hides only a question that was there before it.
+            if snoozed and kind == "user_input" and snoozed_at and created <= snoozed_at:
+                continue
+            threads.append({
+                "key": f"{thread} {ident}", "kind": "input", "title": title,
+                "what": "NEEDS YOUR ANSWER" if kind == "user_input" else "NEEDS YOUR APPROVAL",
+                "since": seconds(created)})
+        elif pinned and not working and not snoozed:
+            status, completed = json.loads(run) if run else (None, None)
+            since = seconds(completed) if completed else None
+            if since and now - since < GRACE:
+                continue
+            threads.append({
+                "key": f"{thread} {pinned} {snoozed_until} {status} {completed}",
+                "kind": "idle", "title": title,
+                "what": {None: "NOT STARTED", "failed": "FAILED",
+                         "interrupted": "STOPPED"}.get(status, "IDLE"),
+                "since": since})
+    return threads
 
 
 def watch():
-    """Print this machine's idle threads forever, one JSON line per look."""
+    """Print this machine's waiting threads as JSON lines, on every change."""
     name = os.uname().nodename
+    last, printed = None, 0.0
     while True:
         try:
-            line = {"machine": name, "idle": idle_threads()}
-        except (sqlite3.Error, ValueError) as e:
-            line = {"machine": name, "error": str(e)}
-        try:
-            print(json.dumps(line), flush=True)   # fails once the connection is gone
-        except BrokenPipeError:
-            os._exit(0)
+            line = {"machine": name, "threads": waiting_threads()}
+        except Exception as e:   # whatever a T3 update breaks, the desktop hears of it
+            line = {"machine": name, "error": f"{type(e).__name__}: {e}"}
+        if line != last or time.monotonic() - printed >= HEARTBEAT:
+            try:
+                print(json.dumps(line), flush=True)   # fails once the connection is gone
+            except BrokenPipeError:
+                os._exit(0)
+            last, printed = line, time.monotonic()
         time.sleep(POLL)
 
 
-class Machine:
-    """A `--watch` running here (host None) or on an SSH alias."""
+class Feed:
+    """A program that prints JSON lines, started again when it ends."""
 
-    def __init__(self, host):
-        self.host = host
+    retry = 60       # seconds before starting it again
+    stale = None     # restart it after this many silent seconds
+    stdin = os.devnull
+
+    def __init__(self, selector, command):
+        self.selector = selector
+        self.command = command
         self.proc = None
         self.buffer = b""
-        self.name = host or os.uname().nodename
-        self.idle = []
         self.heard = 0.0
         self.retry_at = 0.0
-        self.broken_since = None
-        self.reported = False
 
-    def start(self, selector):
-        if self.host is None:
-            command = [sys.executable, "-I", os.path.realpath(__file__), "--watch"]
-        else:
-            command = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                       "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
-                       self.host, "exec python3 -I - --watch"]
-        with open(os.path.realpath(__file__), "rb") as script:
-            self.proc = subprocess.Popen(command, stdin=script, stdout=subprocess.PIPE,
-                                         stderr=subprocess.DEVNULL)
-        self.buffer = b""
+    def tend(self):
+        now = time.monotonic()
+        if self.proc and self.stale and now - self.heard > self.stale:
+            self.stop()
+        elif not self.proc and now >= self.retry_at:
+            self.start()
+
+    def start(self):
         self.heard = time.monotonic()
-        selector.register(self.proc.stdout, selectors.EVENT_READ, self)
+        self.retry_at = self.heard + self.retry
+        self.buffer = b""
+        try:
+            with open(self.stdin, "rb") as stdin:
+                self.proc = subprocess.Popen(self.command, stdin=stdin, stdout=subprocess.PIPE,
+                                             stderr=subprocess.DEVNULL)
+        except OSError:
+            return   # not installed
+        self.selector.register(self.proc.stdout, selectors.EVENT_READ, self)
 
-    def stop(self, selector):
-        selector.unregister(self.proc.stdout)
+    def stop(self):
+        self.selector.unregister(self.proc.stdout)
         self.proc.stdout.close()
         self.proc.kill()
         self.proc.wait()
         self.proc = None
-        self.idle = []
-        self.retry_at = time.monotonic() + RETRY
+        self.retry_at = time.monotonic() + self.retry
+        self.lost()
 
-    def read(self, selector):
+    def read(self):
         data = os.read(self.proc.stdout.fileno(), 65536)
         if not data:
-            self.stop(selector)
+            self.stop()
             return
-        self.buffer += data
-        *lines, self.buffer = self.buffer.split(b"\n")
+        *lines, self.buffer = (self.buffer + data).split(b"\n")
         for line in lines:
             try:
-                message = json.loads(line)
-                self.name = message["machine"]
+                self.handle(json.loads(line))
+                self.heard = time.monotonic()
             except (ValueError, KeyError, TypeError):
-                continue   # not ours, such as a login banner
-            self.heard = time.monotonic()
-            if "error" in message:
-                self.idle = []
-                self.broken_since = self.broken_since or self.heard
-                if not self.reported and self.heard - self.broken_since >= BROKEN_AFTER:
-                    self.reported = True
-                    notify("normal", 0, "t3_pins can't read T3's threads",
-                           f"{self.name}: {message['error']}")
-            else:
-                self.idle = message["idle"]
-                self.broken_since = None
-                self.reported = False
+                pass   # not ours, such as a login banner
+
+    def handle(self, message):
+        raise NotImplementedError
+
+    def lost(self):
+        pass
 
 
-def notify(urgency, timeout, title, body):
-    subprocess.run(["notify-send", "-a", "t3_pins", "-u", urgency, "-t", str(timeout),
-                    title, html.escape(body, quote=False)], check=False)
+class Machine(Feed):
+    """The waiting threads of this machine (host None) or of an SSH alias.
+
+    What it last said stands while it is out of reach or its T3 is closed.
+    """
+
+    stale = STALE
+    stdin = SCRIPT
+
+    def __init__(self, selector, host):
+        super().__init__(selector, [sys.executable, "-I", SCRIPT, "--watch"] if host is None else [
+            "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+            "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
+            host, "exec python3 -I - --watch"])
+        self.name = host
+        self.threads = []
+        self.broken_since = None
+        self.reported = False
+
+    def handle(self, message):
+        self.name = message["machine"]
+        if "error" not in message:
+            if message["threads"] is not None:
+                self.threads = message["threads"]
+            self.broken_since = None
+            self.reported = False
+            return
+        now = time.monotonic()
+        self.broken_since = self.broken_since or now
+        if not self.reported and now - self.broken_since >= BROKEN_AFTER:
+            self.reported = True
+            subprocess.run(["notify-send", "-a", "t3_pins", "-t", "0", "T3_PINS CAN'T READ T3'S THREADS",
+                            html.escape(f"{self.name}: {message['error']}", quote=False)], check=False)
 
 
-def t3_focused():
-    """Whether T3 Code's window has the focus, asked of stream."""
-    try:
-        # watch prints the current state first; it would wait for a stopped swm.
-        with subprocess.Popen(["timeout", "1", "streamctl", "watch"],
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as watcher:
-            line = watcher.stdout.readline()
-            watcher.terminate()
-        return any(output["focused"] and output["app_id"] == T3_APP_ID
-                   for output in json.loads(line)["outputs"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+class Focus(Feed):
+    """Whether T3 Code has the focus, from stream."""
+
+    retry = 5
+
+    def __init__(self, selector):
+        super().__init__(selector, ["streamctl", "watch"])
+        self.on_t3 = False
+
+    def handle(self, message):
+        self.on_t3 = any(output["focused"] and output["app_id"] == T3_APP_ID
+                         for output in message["outputs"])
+
+    def lost(self):
+        self.on_t3 = False
+
+
+class Popup:
+    """A notification that stays until it's clicked or closed from here."""
+
+    def __init__(self, selector, machine, thread):
+        self.selector = selector
+        self.kind = thread["kind"]
+        since = ""
+        if thread["since"]:
+            then = datetime.fromtimestamp(thread["since"])
+            today = then.date() == datetime.now().date()
+            since = then.strftime(", since %H:%M" if today else ", since %b %-d %H:%M")
+        self.proc = subprocess.Popen(
+            ["notify-send", "--wait", "-a", "t3_pins", "-c", f"t3.{self.kind}", "-u", "critical", "-t", "0",
+             ("THREAD " if self.kind == "input" else "PINNED THREAD ") + thread["what"],
+             html.escape(f"{thread['title']}\n{machine}{since}", quote=False)],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)   # ends with the notification
+        self.result = None
+        selector.register(self.proc.stdout, selectors.EVENT_READ, self)
+
+    def read(self):
+        if not os.read(self.proc.stdout.fileno(), 4096):
+            self.end()
+
+    def end(self):
+        self.selector.unregister(self.proc.stdout)
+        self.proc.stdout.close()
+        self.result = self.proc.wait()
+
+    def close(self):
+        self.proc.send_signal(signal.SIGINT)   # notify-send then closes the notification
+        self.end()
 
 
 def is_self(host):
@@ -226,40 +318,52 @@ def main():
             hosts = [line.split("#")[0].strip() for line in f]
     except FileNotFoundError:
         hosts = []
-    machines = [Machine(None)] + [Machine(h) for h in hosts if h and not is_self(h)]
     selector = selectors.DefaultSelector()
-    alerted = set()      # idle threads the last alert named
-    new_since = None     # when a thread it didn't name turned up
-    last = float("-inf")
-    while True:
-        now = time.monotonic()
-        for m in machines:
-            if m.proc and now - m.heard > STALE:
-                m.stop(selector)
-            elif not m.proc and now >= m.retry_at:
-                m.start(selector)
-        for key, _ in selector.select(timeout=1):
-            key.data.read(selector)
+    focus = Focus(selector)
+    machines = [Machine(selector, None)]
+    machines += [Machine(selector, h) for h in hosts if h and not is_self(h)]
+    popups = {}
+    dismissed = set()
+    loud = set()         # kinds of popup the next sound is for
+    sounded = failed = float("-inf")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    try:
+        while True:
+            for feed in [focus, *machines]:
+                feed.tend()
+            for key, _ in selector.select(timeout=1):
+                key.data.read()
+            now = time.monotonic()
+            waiting = {t["key"]: (m.name, t) for m in machines for t in m.threads}
 
-        idle = [(m.name, title, why) for m in machines for title, why in m.idle]
-        threads = {(name, title) for name, title, _ in idle}
-        alerted &= threads
-        now = time.monotonic()
-        if threads - alerted:
-            new_since = new_since or now
-            due = now - new_since >= GATHER
-        else:
-            new_since = None
-            due = threads and now - last >= REPEAT
-        if due:
-            if not t3_focused():
-                subprocess.Popen(["paplay", SOUND], stderr=subprocess.DEVNULL,
-                                 start_new_session=True)
-                notify("critical", 5000,
-                       "PINNED THREAD IDLE" if len(idle) == 1 else f"{len(idle)} PINNED THREADS IDLE",
-                       "\n".join(f"{title} ({name}): {why}" for name, title, why in idle))
-            last = now
-            alerted = threads
+            for key, popup in list(popups.items()):
+                if popup.result is not None:
+                    del popups[key]
+                    if popup.result == 0:
+                        dismissed.add(key)
+                    else:
+                        failed = now   # no notification daemon yet: try again
+                elif key not in waiting:
+                    popup.close()
+                    del popups[key]
+
+            if now - failed >= 5:
+                for key, (machine, thread) in waiting.items():
+                    if key in popups or key in dismissed or (thread["kind"] == "idle" and focus.on_t3):
+                        continue
+                    popups[key] = Popup(selector, machine, thread)
+                    loud.add(thread["kind"])
+            if not focus.on_t3 and now - sounded >= REPEAT:
+                loud |= {popup.kind for popup in popups.values()}
+            if loud and now - sounded >= 1:   # don't pile up sounds
+                subprocess.Popen(["paplay", SOUND["input" if "input" in loud else "idle"]],
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                sounded = now
+                loud.clear()
+    finally:
+        for popup in popups.values():
+            if popup.result is None:
+                popup.close()
 
 
 if __name__ == "__main__":

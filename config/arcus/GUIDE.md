@@ -188,7 +188,7 @@ After a completed interactive run, enter a file number at the prompt to see a re
 - **Edit a file a module deploys in `$HOME`:** edit it in `~/builds/dot`; it's a link, so the change is live. Commit and push.
 - **Add or remove a module's file, change `module.toml`, or edit a system file (`system/`):** then `arcus apply`.
 - **Turn a module on or off:** `arcus on <module>` / `arcus off <module>`. It only changes this machine; dot changes only when a module or profile does.
-- **Pinned T3 threads:** while a pinned thread is idle, `t3_pins` alerts every 30 seconds, except while T3 Code has the focus. Answer, snooze, settle or unpin it to stop that; `pkill -x t3_pins` stops the alerts until the next login. To include other machines' threads, list their SSH aliases in `~/.config/t3_pins/hosts`.
+- **T3 threads that wait for you:** `t3_pins` shows a red popup for a pinned thread that goes idle and a purple one for any thread with a question or an approval, also above fullscreen windows. A popup stays until you click it or deal with the thread (answer, unpin, snooze or settle it, or get it working), with a sound every 30 seconds. While T3 Code has the focus, new red popups and the repeated sound wait. `pkill -x t3_pins` stops it until the next login. To include other machines' threads, list their SSH aliases in `~/.config/t3_pins/hosts`.
 - **Monitors changed** (another monitor, another desk, a new arrangement): arrange them with `wlr-randr` if needed, then `wmon`. It keeps the profiles for other sets of monitors.
 - **Switch theme:** `arcus on h2o` (or `aurora`, `nebula`), then log out and back in.
 - **Own builds** (`pkg/<name>/PKGBUILD`): change the recipe and `arcus apply` rebuilds it; bump `_commit` and `pkgver` together to update.
@@ -211,7 +211,7 @@ After a completed interactive run, enter a file number at the prompt to see a re
 | `/etc/wireguard/mullvad.conf` | Mullvad WireGuard config for the `torrent` module's `mullvad-netns.service` (root-only, `chmod 600`, not in dot) |
 | `~/.local/share/arcus/modules` | This machine's own modules, such as `trial` for packages being tried out (not in dot) |
 | `~/.config/kanshi/config` | This machine's monitor profiles, written by `wmon` (not in dot) |
-| `~/.config/t3_pins/hosts` | SSH aliases of the other machines whose pinned T3 threads alert here, one per line; the machine's own is skipped (not in dot) |
+| `~/.config/t3_pins/hosts` | SSH aliases of the other machines whose T3 threads alert here, one per line; the machine's own is skipped (not in dot) |
 | `~/.config/theme` | The active theme's shared colours (`colors.sh`, `colors.css`, `Xresources`); each app's own sit next to its config, such as `~/.config/foot/theme.ini` |
 | `~/Pictures/wallpaper.png` | The active theme's wallpaper, if it has one (the file it replaced is kept in `~/Pictures/.arcus/wallpaper.png/orig`) |
 | `~/.local/state/arcus`, `/var/lib/arcus` | What arcus has done (state, ledgers) |
