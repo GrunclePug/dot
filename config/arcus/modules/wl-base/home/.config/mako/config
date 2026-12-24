@@ -32,3 +32,8 @@ border-size=4
 border-color=#c77dff
 background-color=#4a148c
 text-color=#ffffff
+
+# battery_monitor's alert, above fullscreen windows too, in the same stack.
+[summary="LOW BATTERY ALERT"]
+layer=overlay
+margin=0,314,2,314
