@@ -6,4 +6,4 @@ category    = "dev"
 requires    = ["agents"]
 
 [packages]
-pacman = ["python", "sound-theme-freedesktop"]   # t3_pins and its alert sound
+pacman = ["sound-theme-freedesktop"]   # its alert sound; python comes with agents (python-psutil)
