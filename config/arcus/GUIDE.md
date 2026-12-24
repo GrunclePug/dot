@@ -41,7 +41,7 @@ If the install stops, its log is in `/root/arcus-install-*.log` on the ISO (the 
    printf 'Include ~/builds/fleet/ssh_config\n' > ~/.ssh/config
    ```
 5. **Syncthing**, set up by hand: open `http://127.0.0.1:8384`, add the other devices, and share `~/Sync` (PC, laptop, phone, t3box) and `~/code` (PC, laptop, t3box). Leave *auto accept* off for every device, so a folder another device offers can't land in a stray directory. On the t3box and the PC, give both folders *trash can* versioning, kept 30 days: Syncthing keeps a copy only of what *another* device changed, so the PC (catching up when it wakes) keeps what the t3box's agents delete, and the t3box, always on, keeps what you delete.
-6. **Run `arcus apply` on first boot.** The installer reaches the AUR step before it links dot's approvals into the new home directory. This second apply installs the packages whose current AUR revisions match dot's approvals. Review any new or changed revisions at aurlock's prompt.
+6. **Run `arcus apply` on first boot.** The installer reaches the AUR step before it links dot's approvals into the new home directory. This second apply installs the packages whose current AUR revisions match dot's approvals. Review any new or changed revisions at aurlock's prompt. arcus itself is installed as the package `arcus-bin`: run `aurlock install arcus-bin` once, so aurlock upgrades it from then on.
 7. **Shared drive** (share module): save the TrueNAS login root-only, then `/mnt/share` mounts when opened:
    ```sh
    sudo install -d -m 700 /etc/samba/credentials
@@ -79,10 +79,11 @@ The result is the same machine as a fresh install of the profile.
 git clone https://github.com/grunclepug/dot ~/builds/dot
 mkdir -p ~/.config && ln -s ~/builds/dot/config/arcus ~/.config/arcus
 curl -LO https://github.com/grunclepug/arcus/releases/latest/download/arcus
-sudo install -m 755 arcus /usr/local/bin/arcus && rm arcus   # or build it from a clone, see "Update arcus"
+sudo install -m 755 arcus /usr/local/bin/arcus && rm arcus   # until aurlock is there to install the package
 arcus machine        # writes /etc/arcus/modules/machine from this system
 arcus on pc          # the profile; takes over what is already installed, installs the rest
 arcus on h2o         # a theme, if the profile has none
+aurlock install arcus-bin && sudo rm /usr/local/bin/arcus   # then open a new shell
 arcus clean          # removes what no module lists (read its plan first)
 ```
 
@@ -102,7 +103,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 | `arcus clean` | Removes packages no module lists, marks the rest's install reasons (shows its plan first) |
 | `arcus doctor` | Checks state, files and the host file; lists packages no module lists; reports a stale machine module and units, groups and AUR approvals no module lists; `--fix` repairs what is safe |
 | `arcus machine` | Writes this machine's module again (kernel, bootloader, filesystems, swap) |
-| `arcus update` | Replaces arcus with the latest release, checksum-verified; `doctor` says when one is out |
+| `arcus update` | On Debian and Ubuntu: replaces arcus with the latest release, checksum-verified; `doctor` says when one is out. On Arch it refuses, because aurlock upgrades `arcus-bin` |
 | `arcus rebuild <package>` | Builds an own build again although its recipe didn't change |
 | `arcus new` / `rm` / `mv` | Creates, deletes or renames a module |
 | `arcus history` | The latest entries of the state history: each command that changed the machine, with dot's commit (`*`: dot had uncommitted changes) |
@@ -201,7 +202,8 @@ After a completed interactive run, enter a file number at the prompt to see a re
 - **System updates:** `update` (wrapper for `tend`): pulls `dot` (replaying local `aurlock` approvals cleanly via data merge), upgrades OS packages (`pacman -Syu` on Arch, `apt-get` on Debian/Ubuntu, refusing Proxmox VE), updates `rustup` and agent CLIs (`claude`, `codex`, `agy`), runs interactive `arcus apply` (rebuilding updated own-builds like `aurlock` before AUR upgrades), runs `aurlock upgrade` on Arch, commits and pushes ONLY `approved` changes, reports read-only post-checks (`arcus doctor`, `.pacnew`/`.dpkg-dist`, `checkrebuild`, kernel reboot, `t3code.service` drift), and prompts to restart `t3code.service` last (refusing if run inside `t3code.service`). It stops if `dot` has other uncommitted work. `tend check` or `aurlock outdated` lists pending updates.
 - **AUR packages:** a module's new AUR package gets reviewed at aurlock's prompt during `arcus apply` (`-y` skips it until it's approved). Approving writes into dot: commit `approved` and push, and `git pull` brings it to the other machine. aurlock's README has a cheatsheet.
 - **Firmware updates** (base module): `fwupdmgr refresh`, then `fwupdmgr get-updates` and `fwupdmgr update`; BIOS updates install on the next reboot.
-- **Update arcus:** `arcus update` installs the latest release. On a machine with a clone (`~/code/go/arcus` where you write code, `~/builds/arcus` elsewhere; building needs `go` from the `dev` module): `git pull && make build && sudo make install` in it (build as yourself, install with sudo).
+- **Update arcus:** on Arch, `aurlock upgrade` (part of `update`) upgrades the package `arcus-bin`; on Debian and Ubuntu, `arcus update` installs the latest release. To try a build from a clone (`~/code/go/arcus`), run its `bin/arcus` after `make build`. Don't `sudo make install` it on Arch: the copy in `/usr/local/bin` hides the package, and `arcus doctor` reports it.
+- **Move a machine to the package:** `aurlock install arcus-bin`, then `sudo rm /usr/local/bin/arcus`, and check in a new shell with `type -a arcus`. Change a sudoers rule that names `/usr/local/bin/arcus` to `/usr/bin/arcus`.
 - **Undo a change:** `arcus history` lists the entries; `arcus rollback <entry>` goes back to the state after that entry, so to undo the latest command, roll back to the one before it. It restores which modules are on, not what they contained: if it says dot has moved on since, check out dot's commit from then (`git -C ~/builds/dot log`) to see the modules as they were.
 - **Release arcus:** bump `VERSION` in `config.mk`, commit, `git tag v<version> && git push origin master v<version>`; CI tests, builds and publishes the release.
 
