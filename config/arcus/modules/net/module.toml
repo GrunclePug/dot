@@ -1,4 +1,4 @@
-description = "Network tools: nmap, traceroute, dig, iperf3, ethtool, WireGuard, magic-wormhole"
+description = "Network tools: nmap, traceroute, dig, iperf3, ethtool, WireGuard, wormhole"
 category    = "system"
 
 [packages]
@@ -8,5 +8,6 @@ pacman = [
   "iperf3",           # throughput between two machines
   "ethtool",          # link speed and NIC settings
   "wireguard-tools",  # wg; the laptop's VPN is a NetworkManager profile (vpn-up/vpn-down)
-  "magic-wormhole",   # send a file with a short code
+  "git", "go",        # build dependencies for unattended own-build
 ]
+local = ["wormhole"]  # pkg/: send files, text and ports with a short code

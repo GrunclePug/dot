@@ -1,0 +1,39 @@
+# wormhole: files, text, tunnels and SSH over Magic Wormhole, with a short code.
+# Pinned to a commit on GitHub. To update: move _commit and pkgver together
+# (pkgver is VERSION from config.mk at that commit).
+pkgname=wormhole
+pkgver=0.1.0
+_commit=5d76dc4b532dbfb8179cdb5ac2123424c8280a15
+pkgrel=1
+pkgdesc="Send files, text and TCP connections from one computer to another with a short code"
+arch=(x86_64)
+url="https://github.com/GrunclePug/wormhole"
+license=(MIT)
+conflicts=(magic-wormhole)  # the Python client, which has the same command
+optdepends=("wl-clipboard: wormhole clip on Wayland"
+            "xclip: wormhole clip on X11"
+            "openssh: wormhole ssh")
+makedepends=(git go)
+source=("$pkgname::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+# Go's module cache stays in the build directory, not in ~/go: builds run
+# in a clean environment (the installer, arcus apply), not your shell.
+prepare() {
+  cd $pkgname
+  GOPATH="$srcdir/go" GOFLAGS=-modcacherw go mod download
+}
+
+# wormhole is pure Go: its Makefile builds a static binary with cgo off, so
+# makepkg's C flags don't apply.
+build() {
+  cd $pkgname
+  export GOPATH="$srcdir/go"
+  make GOFLAGS="-trimpath -mod=readonly -modcacherw"
+}
+
+package() {
+  cd $pkgname
+  make PREFIX=/usr DESTDIR="$pkgdir" install
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
