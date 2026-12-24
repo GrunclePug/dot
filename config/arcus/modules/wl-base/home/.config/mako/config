@@ -2,7 +2,11 @@
 font=monospace 8
 width=300
 anchor=top-right
-outer-margin=33,12,0,0
+# The first one lines up with a window's top right corner: stream's gap, under the
+# bar. overlay: above fullscreen windows too. Keep all of them on one layer: each
+# layer is a stack of its own, and mako (1.11) mixes up clicks between stacks.
+outer-margin=5,5,0,0
+layer=overlay
 margin=0,0,2,0
 padding=8
 border-size=1
@@ -16,14 +20,9 @@ include=~/.config/mako/theme
 [urgency=critical]
 default-timeout=0
 
-# T3 threads that wait for you (t3_pins). They stay until clicked or resolved,
-# also above a fullscreen window. That layer is a stack of its own, so they
-# keep one column to the left, clear of the other notifications. The left margin
-# only moves them within their stack: mako (1.11) looks a click up by its position
-# in the stack it hit, but in every stack, and would dismiss another one there.
+# T3 threads that wait for you (t3_pins): they stay until clicked or resolved,
+# and a question or an approval is purple.
 [app-name=t3_pins]
-layer=overlay
-margin=0,314,2,314
 on-button-left=dismiss
 
 [app-name=t3_pins category=t3.input]
@@ -32,8 +31,3 @@ border-size=4
 border-color=#c77dff
 background-color=#4a148c
 text-color=#ffffff
-
-# battery_monitor's alert, above fullscreen windows too, in the same stack.
-[summary="LOW BATTERY ALERT"]
-layer=overlay
-margin=0,314,2,314
