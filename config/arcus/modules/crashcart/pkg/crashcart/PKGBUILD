@@ -2,14 +2,14 @@
 # Pinned to a commit on GitHub. To update: move _commit and pkgver together
 # (pkgver is VERSION from config.mk at that commit).
 pkgname=crashcart
-pkgver=0.2.0
-_commit=c79c3dee5564ca239fb8b5e9e22581ce8543264f
+pkgver=0.3.0
+_commit=ca04936137a8c17223679a105972fa3ee83f6368
 pkgrel=1
 pkgdesc="Turns a laptop's Ethernet port into a repair kit for machines with no screen or no network"
 arch=(x86_64)
 url="https://github.com/GrunclePug/crashcart"
 license=(MIT)
-depends=(networkmanager dnsmasq nftables iproute2 sudo ipxe libarchive gnupg archlinux-keyring)
+depends=(networkmanager dnsmasq nftables iproute2 sudo ipxe libarchive gnupg archlinux-keyring openssh)
 makedepends=(git go)
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')

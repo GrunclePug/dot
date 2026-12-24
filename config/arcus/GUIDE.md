@@ -176,11 +176,15 @@ After a completed interactive run, enter a file number at the prompt to see a re
 | `crashcart find` | Finds a device whose address nobody remembers and puts the laptop on its network |
 | `crashcart where` | Shows the switch, port and VLAN a cable leads to |
 | `crashcart boot` | Network-boots the Arch ISO on a bare machine and opens `arcus-install` on its screen; the disk is still confirmed there |
+| `crashcart shell [command]` | Logs in to the machine `boot` started, or runs a command there, from another terminal |
+| `crashcart fetch` | Downloads now what `boot` needs, for when there is no internet |
 | `crashcart stop` | Removes what a killed session left behind |
 
 - `share`, `find` and `boot` run until Ctrl-C, then put the port back.
 - `share` and `boot` refuse a cable that leads to a real network. There is no way to skip that.
 - The machine for `boot` needs network boot (PXE) turned on, Secure Boot off and at least 3 GB of RAM.
+- Before going somewhere without internet, run `crashcart fetch` at home.
+- The last ten sessions are recorded in `~/.local/state/crashcart/recordings/`, for finding out what went wrong in one.
 - If Docker or `ufw` is on, `share` and `boot` print the firewall commands the machine may need, and how to undo them.
 
 ### Day to day
