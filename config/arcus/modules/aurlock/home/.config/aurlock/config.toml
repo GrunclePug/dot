@@ -1,5 +1,6 @@
 # aurlock configuration (strict TOML; unknown keys fail startup).
-# Ordered AI review commands for interactive [a]i and `aurlock advise`.
+# Ordered commands for the second opinion: Enter on a package with flags, [a],
+# and `aurlock advise`. The answer has to be the bare JSON the prompt asks for.
 # AURLOCK_AI in the environment overrides these entries.
 ai_cmds = [
   'PATH="$HOME/.local/bin:$PATH" claude -p --tools "" --safe-mode --strict-mcp-config --no-session-persistence --model opus',
