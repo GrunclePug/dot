@@ -104,6 +104,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 | `arcus clean` | Removes packages no module lists, marks the rest's install reasons (shows its plan first) |
 | `arcus doctor` | Checks state, files and the host file; lists packages no module lists; reports a stale machine module and units, groups and AUR approvals no module lists; `--fix` repairs what is safe |
 | `arcus machine` | Writes this machine's module again (kernel, bootloader, filesystems, swap) |
+| `arcus claim` | Manages this machine's system state from the account and home it runs in. arcus refuses to change the system from any other, such as a script's temporary `HOME`; needed after renaming your home |
 | `arcus update` | Replaces arcus with the latest release, checksum-verified; `doctor` says when one is out |
 | `arcus rebuild <package>` | Builds an own build again although its recipe didn't change |
 | `arcus new` / `rm` / `mv` | Creates, deletes or renames a module |
