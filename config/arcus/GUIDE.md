@@ -98,7 +98,7 @@ Then do the steps of "Right after the install" that the machine doesn't have yet
 |---------|------|
 | `arcus ls` | Profiles and modules, by category: on or off, stack rank, why it's on |
 | `arcus plan` | What `apply` would do; changes nothing |
-| `arcus apply` | Makes the machine match the host file (asks first; `-y` doesn't) |
+| `arcus apply` | Makes the machine match the host file. Shows its plan and asks once: Enter is a yes if it only adds or updates, otherwise a no with the reason, such as a removal or a file of yours it would replace (`-y` doesn't ask) |
 | `arcus on <module or profile>` | Turns it on and records it in the host file; a conflicting module (another theme) is swapped out |
 | `arcus off <module or profile>` | Turns it off: removes what it installed or took over, unless another module lists it or it's protected (`-f` also turns off what requires it) |
 | `arcus clean` | Removes packages no module lists, marks the rest's install reasons (shows its plan first) |
@@ -136,7 +136,7 @@ rm -rf "$TMP"
 
 | Command | Does |
 |---------|------|
-| `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`, and `agents`, which fast-forwards `~/builds/agents` and runs its `link`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts |
+| `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`, and `agents`, which fast-forwards `~/builds/agents` and runs its `link`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts. Packages and `arcus` run without another question unless something would be removed or replaced; `aurlock` and the service restarts always ask |
 | `tend --skip packages` | Run non-package stages (blocks AUR on Arch if `pacman -Qu` has pending repo updates) |
 | `tend --only post-checks` | Review advisories and compare configuration files without upgrading packages |
 | `tend check --json` | Read-only status check (`packages`, `aurlock outdated`, config drift, `checkrebuild`, reboot & configured service drift) |
@@ -212,7 +212,7 @@ A host that joined with Backplane's **Connect again** has all of these in `/etc/
 - **Monitors changed** (another monitor, another desk, a new arrangement): arrange them with `wlr-randr` if needed, then `wmon`. It keeps the profiles for other sets of monitors.
 - **Switch theme:** `arcus on h2o` (or `aurora`, `nebula`), then log out and back in.
 - **Own builds** (`pkg/<name>/PKGBUILD`): change the recipe and `arcus apply` rebuilds it; bump `_commit` and `pkgver` together to update.
-- **System updates:** `update` (wrapper for `tend`): pulls `dot` (replaying local `aurlock` approvals cleanly via data merge), upgrades OS packages (`pacman -Syu` on Arch, `apt-get` on Debian/Ubuntu, refusing Proxmox VE), updates `rustup` and agent CLIs (`claude`, `codex`, `agy`), runs interactive `arcus apply` (rebuilding updated own-builds like `aurlock` before AUR upgrades), runs `aurlock upgrade` on Arch, commits and pushes ONLY `approved` changes, reports read-only post-checks (`arcus doctor`, `.pacnew`/`.dpkg-dist`, `checkrebuild`, kernel reboot, `t3code.service` drift), and prompts to restart `t3code.service` last (refusing if run inside `t3code.service`). It stops if `dot` has other uncommitted work. `tend check` or `aurlock outdated` lists pending updates.
+- **System updates:** `update` (wrapper for `tend`): pulls `dot` (replaying local `aurlock` approvals cleanly via data merge), upgrades OS packages (`pacman -Syu` on Arch, `apt-get` on Debian/Ubuntu, refusing Proxmox VE), updates `rustup` and agent CLIs (`claude`, `codex`, `agy`), runs `arcus apply` (asking only about a plan that removes or replaces something, and rebuilding updated own-builds like `aurlock` before AUR upgrades), runs `aurlock upgrade` on Arch, commits and pushes ONLY `approved` changes, reports read-only post-checks (`arcus doctor`, `.pacnew`/`.dpkg-dist`, `checkrebuild`, kernel reboot, `t3code.service` drift), and prompts to restart `t3code.service` last (refusing if run inside `t3code.service`). It stops if `dot` has other uncommitted work. `tend check` or `aurlock outdated` lists pending updates.
 - **AUR packages:** a module's new AUR package gets reviewed at aurlock's prompt during `arcus apply` (`-y` skips it until it's approved). Approving writes into dot: commit `approved` and push, and `git pull` brings it to the other machine. aurlock's README has a cheatsheet.
 - **Firmware updates** (base module): `fwupdmgr refresh`, then `fwupdmgr get-updates` and `fwupdmgr update`; BIOS updates install on the next reboot.
 - **Update arcus:** `arcus update` installs the latest release. On a machine with a clone (`~/code/go/arcus` where you write code, `~/builds/arcus` elsewhere; building needs `go` from the `dev` module): `git pull && make build && sudo make install` in it (build as yourself, install with sudo).
