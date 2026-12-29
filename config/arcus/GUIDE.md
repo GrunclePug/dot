@@ -67,6 +67,8 @@ With a test card fitted, keep integrated graphics enabled in UEFI. Boot the ISO 
 6. **Watch or take over the session** from another machine: `ssh -L 5900:localhost:5900 <host>`, then a VNC client on `localhost:5900`.
 7. **Check after a reboot** from a T3 shell before the first SSH login. Run `t3 status`, `systemctl --user is-active stream-headless wayvnc syncthing` and `grim /tmp/shot.png`. Finish with `arcus doctor` and `arcus plan` (`arcus doctor` will still note `t3code.service` as unlisted because T3 manages that unit itself).
 
+Docker starts at its first use here (`docker.socket` in the `t3-server` module), so agents have it after a restart too. The other machines still start it by hand.
+
 T3's version comes from t3code-bin through aurlock. `tend` (invoked via `update`) asks before moving the service to a new version because this stops running turns (and refuses inside `t3code.service`, pointing you to `tend restart t3code`). Avoid `t3 update`, which installs a release aurlock hasn't seen.
 
 The installer puts the Intel and NVIDIA drivers in the local `machine` module according to the GPUs it detects, and writes `/etc/mkinitcpio.conf.d/10-arcus.conf` without the `kms` hook when an NVIDIA card is present. After removing a temporary card from an unencrypted box, boot on Intel graphics, run `arcus machine`, review `arcus plan`, run `arcus apply`, then remove `/etc/mkinitcpio.conf.d/10-arcus.conf` and run `sudo mkinitcpio -P` to restore stock initramfs hooks.

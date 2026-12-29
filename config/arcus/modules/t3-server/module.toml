@@ -4,6 +4,13 @@
 # as a user service, from its own copy of this version under ~/.t3/runtime.
 # The version comes from aurlock: never `t3 update` here; `update` moves the
 # service to a new t3code-bin.
-description = "T3 Code server: the t3 command for t3code-bin's bundled CLI"
+description = "T3 Code server: the t3 command for t3code-bin's bundled CLI; Docker when something uses it"
 category    = "dev"
 requires    = ["agents"]
+
+# Agents need Docker for tests, also after a restart when nobody is there to
+# start it: the socket starts the daemon at its first use. The dev module
+# installs Docker; machines someone sits at still start it by hand.
+[units]
+system = ["docker.socket"]
+now    = true
