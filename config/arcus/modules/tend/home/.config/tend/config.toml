@@ -19,6 +19,10 @@ run = ["~/.local/bin/codex", "update"]
 name = "agy"
 run = ["~/.local/bin/agy", "update"]
 
+[[step]]
+name = "agents"
+run = ["~/.local/bin/agents-pull"]
+
 [[service]]
 name = "t3code"
 unit = "t3code.service"

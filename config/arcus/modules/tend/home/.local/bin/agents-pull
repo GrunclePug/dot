@@ -1,0 +1,23 @@
+#!/bin/sh
+# Updates ~/builds/agents the way tend updates dot: never over unsaved changes, and only by
+# fast-forward. Then links the files that are new. A draft in home/ counts as a change, because `link`
+# would put it in place. Without the repository there is nothing to do.
+set -eu
+
+repo="$HOME/builds/agents"
+[ -d "$repo/.git" ] || exit 0
+cd "$repo"
+export GIT_TERMINAL_PROMPT=0
+
+changes=$(git status --porcelain --untracked-files=no && git status --porcelain --untracked-files=normal -- home)
+if [ -n "$changes" ]; then
+	echo "$repo has uncommitted changes, so it wasn't updated" >&2
+	exit 1
+fi
+git fetch --quiet
+if ! reason=$(git merge --quiet --ff-only --no-overwrite-ignore '@{upstream}' 2>&1); then
+	echo "$repo can't be fast-forwarded to its upstream" >&2
+	echo "$reason" >&2
+	exit 1
+fi
+./link

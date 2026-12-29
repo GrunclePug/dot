@@ -119,7 +119,7 @@ On hosts configured for unattended arcus, update any per-host sudoers rule match
 
 ### tend (system updates)
 
-`tend` is a configurable multi-distro system updater (`~/.config/tend/config.toml`). On Arch hosts it is installed as an `arcus` own build at `/usr/bin/tend` via the `tend` module (along with `~/.config/tend/config.toml` and `~/.local/bin/t3-service-stale`). On Debian/Ubuntu hosts install the standalone release binary at `/usr/local/bin/tend`. `~/.local/bin/update` (from the `shell` module) dispatches to `/usr/bin/tend` if present, else `/usr/local/bin/tend`.
+`tend` is a configurable multi-distro system updater (`~/.config/tend/config.toml`). On Arch hosts it is installed as an `arcus` own build at `/usr/bin/tend` via the `tend` module (along with `~/.config/tend/config.toml` and the scripts `t3-service-stale`, `t3-busy` and `agents-pull` in `~/.local/bin`). On Debian/Ubuntu hosts install the standalone release binary at `/usr/local/bin/tend`. `~/.local/bin/update` (from the `shell` module) dispatches to `/usr/bin/tend` if present, else `/usr/local/bin/tend`.
 
 **Install standalone `/usr/local/bin/tend` on Debian / Ubuntu:**
 
@@ -136,11 +136,13 @@ rm -rf "$TMP"
 
 | Command | Does |
 |---------|------|
-| `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts |
+| `tend` (or `update`) | Interactive workflow from `~/.config/tend/config.toml` (missing config = `packages` + `post-checks` only). Here: `dot-pull` -> `packages` (`pacman`/`apt`) -> user steps (`rustup`, `claude`, `codex`, `agy`, and `agents`, which fast-forwards `~/builds/agents` and runs its `link`) -> `arcus apply` -> `aurlock upgrade` (Arch) -> `dot-push` -> read-only `post-checks` -> interactive watched-service prompts |
 | `tend --skip packages` | Run non-package stages (blocks AUR on Arch if `pacman -Qu` has pending repo updates) |
 | `tend --only post-checks` | Review advisories and compare configuration files without upgrading packages |
 | `tend check --json` | Read-only status check (`packages`, `aurlock outdated`, config drift, `checkrebuild`, reboot & configured service drift) |
 | `tend restart <service>` | Run the configured restart command for a watched `[[service]]` (e.g. `tend restart t3code`; refuses when invoked inside its unit's cgroup) |
+| `tend containers --json` | List the Docker containers for Backplane; never starts Docker |
+| `tend reboot` | Restart the machine if its own `/etc/tend/reboot.toml` allows it, a restart is due and nothing important runs; `-n` only says what it would do |
 | `tend update` | Checksum-verified self-update of standalone `/usr/local/bin/tend` (refuses for package-managed `/usr/bin/tend`; interactive manual `sudo` only; never in `NOPASSWD`) |
 
 After a completed interactive run, enter a file number at the prompt to see a read-only diff or press Enter to finish. On Arch, investigate flagged packages with `checkrebuild -v` before rebuilding. Bundled libraries and optional components can trigger false positives.
@@ -158,10 +160,19 @@ After a completed interactive run, enter a file number at the prompt to see a re
 <user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-install-aur -- *
 <user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op pacman-remove -- *
 
+# Every host, with the path of its own tend — the container list, and restarts where
+# /etc/tend/reboot.toml allows them:
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op containers
+<user> ALL=(root) NOPASSWD: /usr/bin/tend exec-system -proto 1 -op reboot
+
 # Debian 13 / Ubuntu 24.04 / Ubuntu 26.04 (/usr/local/bin/tend standalone):
 <user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op probe
 <user> ALL=(root) NOPASSWD: /usr/local/bin/tend exec-system -proto 1 -op apt-upgrade
 ```
+
+A host that joined with Backplane's **Connect again** has all of these in `/etc/sudoers.d/zz-backplane` already.
+
+**Letting a server restart itself:** `/etc/tend/reboot.toml` turns it on for one machine and lists what makes that machine busy. The file is made by hand, belongs to root, and never goes into `dot`: every machine shares `dot`, and Backplane's key may turn modules on, so a module could opt in a workstation. `~/.local/bin/t3-busy` is the check for a machine that runs T3 Code. See the [README of tend](https://github.com/grunclepug/tend#restarting-the-machine).
 
 **Migrating an existing Arch host from standalone `/usr/local/bin/tend` to the `/usr/bin/tend` own build:**
 1. Pull `dot` and run `arcus apply` (builds and installs `/usr/bin/tend`, `aurlock >= 0.6.1`, and `~/.config/tend/config.toml`).

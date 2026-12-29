@@ -1,0 +1,26 @@
+#!/bin/sh
+# For `tend reboot`: exit 0 if no T3 Code thread is working. Otherwise, or if T3's database can't
+# say so, print why the machine is busy and exit 1. A thread works the way `t3_pins` sees it: an active
+# run, a running delegate, or a background task it waits for.
+set -eu
+
+db="$HOME/.t3/userdata/statev2.sqlite"
+over="('completed', 'failed', 'interrupted', 'cancelled', 'rolled_back')" # anything new counts as working
+working=$(sqlite3 -readonly -cmd '.timeout 5000' "$db" "
+	SELECT count(*) FROM (
+		SELECT thread_id FROM orchestration_v2_projection_runs
+			WHERE status NOT IN $over AND json_extract(payload_json, '\$.queueHeld') IS NOT 1
+		UNION
+		SELECT thread_id FROM orchestration_v2_projection_subagents WHERE status NOT IN $over
+		UNION
+		SELECT p.thread_id FROM orchestration_v2_projection_provider_threads p,
+				json_each(p.payload_json, '\$.pendingBackgroundTasks') b
+			WHERE json_extract(b.value, '\$.awaited') = 1 OR json_extract(b.value, '\$.kind') = 'subagent'
+	)" 2>/dev/null) || working=
+case $working in
+0) exit 0 ;;
+1) echo "a T3 thread is working" ;;
+'') echo "T3's database can't be read" ;;
+*) echo "$working T3 threads are working" ;;
+esac
+exit 1
