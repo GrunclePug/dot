@@ -1,0 +1,22 @@
+#!/bin/sh
+# Stops T3 Code from opening its menu when Alt is tapped, which is stream's
+# modifier; T3 has no setting for it. Changes the key name T3 compares with,
+# in place and at the same length, so the archive's offsets stay valid.
+# Leaves the app alone if that code isn't there exactly once.
+# https://github.com/pingdotgg/t3code/issues/52525
+asar=${1:-/opt/t3code-bin/resources/app.asar}
+old='armedCode = input.key === "Alt"'
+new='armedCode = input.key === "---"'
+
+[ -f "$asar" ] || exit 0
+at=$(LC_ALL=C grep -aboF "$old" "$asar" | cut -d: -f1)
+case $at in
+'')
+  LC_ALL=C grep -qaF "$new" "$asar" && exit 0
+  echo "t3-no-alt-menu: T3 Code's Alt menu code has changed; left it alone" >&2
+  exit 1 ;;
+*[!0-9]*)
+  echo "t3-no-alt-menu: found T3 Code's Alt menu code more than once; left it alone" >&2
+  exit 1 ;;
+esac
+printf %s "$new" | dd of="$asar" bs=1 seek="$at" conv=notrunc status=none

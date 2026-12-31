@@ -2,6 +2,10 @@
 # the launcher in ~/.local/bin points it there (river gets Chromium's plain
 # text store otherwise, which T3 refuses). For machines someone logs into:
 # the t3box has no keyring and runs only the server.
-description = "T3 Code desktop app with its credentials in the keyring"
+#
+# T3 opens a menu when Alt, stream's modifier, is tapped, and has no setting
+# for it. A pacman hook patches that out after each t3code-bin update; run
+# /usr/local/libexec/t3-no-alt-menu as root once where T3 is already installed.
+description = "T3 Code desktop app with its credentials in the keyring and no menu on Alt"
 category    = "dev"
 requires    = ["agents", "keyring"]

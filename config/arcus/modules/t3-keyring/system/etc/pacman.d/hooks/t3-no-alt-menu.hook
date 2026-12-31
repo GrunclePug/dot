@@ -1,0 +1,11 @@
+# T3 Code replaces its app.asar on every update, so patch it again.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = opt/t3code-bin/resources/app.asar
+
+[Action]
+Description = Turning off T3 Code's Alt menu...
+When = PostTransaction
+Exec = /usr/local/libexec/t3-no-alt-menu
